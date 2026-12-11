@@ -1,0 +1,17 @@
+# Build & IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# Hassas yapilandirma dosyalari (Veritabani baglanti bilgileri GitHub'a gonderilmez)
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+
+# Kullanici yuklemeleri / gecici dosyalar
+Resources/Uploads/
+*.log
