@@ -33,6 +33,17 @@ public sealed class Teklif
     public string Durum { get; set; } = TeklifDurumlari.Beklemede;
     public DateTime OlusturmaTarihi { get; set; }
     public DateTime? YanitTarihi { get; set; }
+
+    // Karsi teklif akisi
+    public int? SonTeklifVerenId { get; set; }
+    public string? SonTeklifVerenAdSoyad { get; set; }
+    public string? TeslimNoktasi { get; set; }
+    public int KarsiTeklifSayisi { get; set; }
+    public int? OlusturulanSiparisId { get; set; }
+
+    /// <summary>Teklifin son hâli belirtilen kullanıcıya mı ait?</summary>
+    public bool SonTeklifSahibiMi(int kullaniciId) =>
+        (SonTeklifVerenId ?? TeklifVerenId) == kullaniciId;
 }
 
 public sealed class TeklifGonderIstegi
@@ -42,6 +53,7 @@ public sealed class TeklifGonderIstegi
     public int? SunulanIlanId { get; set; }
     public decimal TeklifTutari { get; set; }
     public string? Aciklama { get; set; }
+    public string? TeslimNoktasi { get; set; }
 }
 
 public sealed class IlanEslesme
@@ -74,4 +86,14 @@ public sealed class Siparis
     public DateTime OlusturmaTarihi { get; set; }
     public DateTime? TamamlanmaTarihi { get; set; }
     public bool DegerlendirildiMi { get; set; }
+
+    // Karsilikli onay akisi
+    public bool AliciOnayladiMi { get; set; }
+    public bool SaticiOnayladiMi { get; set; }
+    public bool OtomatikOnaylandiMi { get; set; }
+    public DateTime? AliciOnayTarihi { get; set; }
+    public DateTime? SaticiOnayTarihi { get; set; }
+    public DateTime? OnaySonTarihi { get; set; }
+
+    public bool KarsilikliOnaylandiMi => AliciOnayladiMi && SaticiOnayladiMi;
 }

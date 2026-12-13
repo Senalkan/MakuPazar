@@ -26,10 +26,11 @@ BEGIN
     IF NOT UPDATE(Durum)
         RETURN;
 
-    -- Yalnizca yeni durumu 'Tamamlandi' olan siparislerin ilanlarini 'Satildi' yap
+    -- Yalnizca yeni durumu 'Tamamlandi' olan siparislerin ilanlarini kapat.
+    -- Satis ilani 'Satildi' olurken, karsilanan ihtiyac ilani 'Pasif' olur.
     UPDATE i
     SET
-        i.IlanDurumu       = N'Satildi',
+        i.IlanDurumu       = CASE WHEN i.IlanTuru = N'IHTIYAC' THEN N'Pasif' ELSE N'Satildi' END,
         i.GuncellemeTarihi = SYSDATETIME()
     FROM dbo.Ilanlar i
     INNER JOIN inserted ins ON ins.IlanId = i.IlanId
@@ -37,12 +38,42 @@ BEGIN
     WHERE ins.Durum = N'Tamamlandi'
       AND del.Durum <> N'Tamamlandi';
 
-    -- Satici ve aliciya bilgilendirme olustur
+    -- Alim satis ilani uzerinden tamamlanan sipariste, alicinin eslesen aktif
+    -- ihtiyac ilanlari da kapatilir (ihtiyac karsilandi).
+    UPDATE iht
+    SET
+        iht.IlanDurumu       = N'Pasif',
+        iht.GuncellemeTarihi = SYSDATETIME()
+    FROM dbo.Ilanlar iht
+    INNER JOIN inserted ins ON ins.Durum = N'Tamamlandi'
+    INNER JOIN deleted del  ON del.SiparisId = ins.SiparisId AND del.Durum <> N'Tamamlandi'
+    INNER JOIN dbo.Ilanlar urun ON urun.IlanId = ins.IlanId
+    WHERE iht.IlanTuru = N'IHTIYAC'
+      AND iht.IlanDurumu = N'Aktif'
+      AND iht.KullaniciId = ins.AliciId
+      AND iht.KategoriId = urun.KategoriId
+      AND iht.MaksimumButce >= ins.AnlasilanTutar
+      AND iht.IlanId <> ins.IlanId;
+
+    -- Alici ve saticiya bilgilendirme olustur
     INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
     SELECT
         ins.AliciId,
         N'Sipariş Tamamlandı',
-        N'"' + i.Baslik + N'" siparişi tamamlandı. Satıcıyı değerlendirebilirsiniz.',
+        N'"' + i.Baslik + N'" siparişi tamamlandı. Satıcıyı yıldız vererek puanlayabilirsiniz.',
+        N'Siparis'
+    FROM inserted ins
+    INNER JOIN deleted del ON del.SiparisId = ins.SiparisId
+    INNER JOIN dbo.Ilanlar i ON i.IlanId = ins.IlanId
+    WHERE ins.Durum = N'Tamamlandi'
+      AND del.Durum <> N'Tamamlandi';
+
+    -- Saticiya satis bilgisi: urun satildi, alici kendisini puanlayabilir
+    INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+    SELECT
+        ins.SaticiId,
+        N'Satışınız Tamamlandı',
+        N'"' + i.Baslik + N'" satıldı. Satış tamamlandı; alıcı sizi yıldız vererek puanlayabilir.',
         N'Siparis'
     FROM inserted ins
     INNER JOIN deleted del ON del.SiparisId = ins.SiparisId

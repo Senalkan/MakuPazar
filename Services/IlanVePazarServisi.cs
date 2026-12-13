@@ -48,7 +48,13 @@ public sealed class IlanServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<int>.Hata(ex.Message);
+            return IslemSonucu<int>.Hata(HataGunlugu.VeritabaniMesaji(ex));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            HataGunlugu.Kaydet(ex);
+            return IslemSonucu<int>.Hata(
+                "Fotoğraf kaydedilemedi. Lütfen dosyanın başka bir uygulamada açık olmadığından emin olup tekrar deneyin.");
         }
     }
 
@@ -67,7 +73,13 @@ public sealed class IlanServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu.Hata(ex.Message);
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            HataGunlugu.Kaydet(ex);
+            return IslemSonucu.Hata(
+                "Fotoğraf kaydedilemedi. Lütfen dosyanın başka bir uygulamada açık olmadığından emin olup tekrar deneyin.");
         }
     }
 
@@ -81,7 +93,7 @@ public sealed class IlanServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu.Hata(ex.Message);
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -99,7 +111,12 @@ public sealed class IlanServisi
         if (string.IsNullOrWhiteSpace(kaynakYol) || !File.Exists(kaynakYol))
             return null;
 
-        string klasor = Path.Combine(AppContext.BaseDirectory, "Resources", "Uploads");
+        // Fotoğraflar bin/Resources altına değil, kullanıcıya ait kalıcı klasöre kopyalanır.
+        // Böylece proje yeniden derlenip bin temizlense bile ilan fotoğrafları kaybolmaz.
+        string klasor = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MakuPazar",
+            "IlanFotograflari");
         Directory.CreateDirectory(klasor);
 
         string uzanti = Path.GetExtension(kaynakYol);
@@ -134,23 +151,56 @@ public sealed class TeklifVeEslesmeServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<int>.Hata(ex.Message);
+            return IslemSonucu<int>.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
-    public Task<IReadOnlyList<Teklif>> KullaniciTeklifleriniGetirAsync(int kullaniciId, CancellationToken iptal = default) =>
-        _depo.KullaniciTeklifleriniGetirAsync(kullaniciId, iptal);
+    public async Task<IReadOnlyList<Teklif>> KullaniciTeklifleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
+    {
+        var teklifler = await _depo.KullaniciTeklifleriniGetirAsync(kullaniciId, iptal);
+
+        // Savunma amaçlı filtre: yalnızca bu kullanıcının taraf olduğu teklifler gösterilir.
+        return teklifler
+            .Where(t => t.IlanSahibiId == kullaniciId || t.TeklifVerenId == kullaniciId)
+            .ToList();
+    }
 
     public async Task<IslemSonucu> TeklifYanitlaAsync(int teklifId, int islemYapanId, bool kabulEt, CancellationToken iptal = default)
     {
         try
         {
-            await _depo.YanitlaAsync(teklifId, islemYapanId, kabulEt ? TeklifDurumlari.KabulEdildi : TeklifDurumlari.Reddedildi, iptal);
-            return IslemSonucu.Tamam(kabulEt ? "Teklif kabul edildi." : "Teklif reddedildi.");
+            string mesaj = await _depo.YanitlaAsync(
+                teklifId,
+                islemYapanId,
+                kabulEt ? TeklifDurumlari.KabulEdildi : TeklifDurumlari.Reddedildi,
+                iptal);
+
+            return IslemSonucu.Tamam(mesaj);
         }
         catch (SqlException ex)
         {
-            return IslemSonucu.Hata(ex.Message);
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
+        }
+    }
+
+    public async Task<IslemSonucu> TeklifKarsiTeklifGonderAsync(
+        int teklifId,
+        int islemYapanId,
+        decimal yeniTutar,
+        string? aciklama = null,
+        CancellationToken iptal = default)
+    {
+        if (yeniTutar <= 0)
+            return IslemSonucu.Hata("Karşı teklif tutarı 0'dan büyük olmalıdır.");
+
+        try
+        {
+            string mesaj = await _depo.KarsiTeklifAsync(teklifId, islemYapanId, yeniTutar, aciklama, iptal);
+            return IslemSonucu.Tamam(mesaj);
+        }
+        catch (SqlException ex)
+        {
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -179,7 +229,22 @@ public sealed class SiparisVeMesajServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<int>.Hata(ex.Message);
+            return IslemSonucu<int>.Hata(HataGunlugu.VeritabaniMesaji(ex));
+        }
+    }
+
+    public async Task<IslemSonucu> SiparisOnaylaAsync(int siparisId, int kullaniciId, CancellationToken iptal = default)
+    {
+        try
+        {
+            string mesaj = await _depo.SiparisOnaylaAsync(siparisId, kullaniciId, iptal);
+            return IslemSonucu.Tamam(string.IsNullOrWhiteSpace(mesaj)
+                ? "Sipariş onayınız kaydedildi."
+                : mesaj);
+        }
+        catch (SqlException ex)
+        {
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -189,18 +254,27 @@ public sealed class SiparisVeMesajServisi
         {
             await _depo.SiparisDurumGuncelleAsync(siparisId, islemYapanId, yeniDurum, iptal);
             string mesaj = yeniDurum == SiparisDurumlari.Tamamlandi
-                ? "Sipariş tamamlandı ve ilan otomatik olarak 'Satıldı' durumuna geçti."
-                : $"Sipariş durumu '{yeniDurum}' olarak güncellendi.";
+                ? "Teslim alındı. Sipariş tamamlandı ve ilan otomatik olarak 'Satıldı' durumuna geçti."
+                : yeniDurum == SiparisDurumlari.IptalEdildi
+                    ? "Sipariş iptal edildi."
+                    : $"Sipariş durumu '{yeniDurum}' olarak güncellendi.";
             return IslemSonucu.Tamam(mesaj);
         }
         catch (SqlException ex)
         {
-            return IslemSonucu.Hata(ex.Message);
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
-    public Task<IReadOnlyList<Siparis>> KullaniciSiparisleriniGetirAsync(int kullaniciId, CancellationToken iptal = default) =>
-        _depo.KullaniciSiparisleriniGetirAsync(kullaniciId, iptal);
+    public async Task<IReadOnlyList<Siparis>> KullaniciSiparisleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
+    {
+        var siparisler = await _depo.KullaniciSiparisleriniGetirAsync(kullaniciId, iptal);
+
+        // Savunma amaçlı filtre: yalnızca bu kullanıcının alıcı veya satıcı olduğu işlemler gösterilir.
+        return siparisler
+            .Where(s => s.AliciId == kullaniciId || s.SaticiId == kullaniciId)
+            .ToList();
+    }
 
     public async Task<IslemSonucu<int>> MesajGonderAsync(int gonderenId, int aliciId, int? ilanId, string icerik, CancellationToken iptal = default)
     {
@@ -214,7 +288,7 @@ public sealed class SiparisVeMesajServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<int>.Hata(ex.Message);
+            return IslemSonucu<int>.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -242,7 +316,7 @@ public sealed class SiparisVeMesajServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu.Hata(ex.Message);
+            return IslemSonucu.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -297,7 +371,7 @@ public sealed class RaporVeYonetimServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<int>.Hata(ex.Message);
+            return IslemSonucu<int>.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 }

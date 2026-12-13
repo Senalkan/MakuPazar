@@ -5,7 +5,8 @@ using MakuPazar.WinForms.UI;
 namespace MakuPazar.WinForms.Controls;
 
 /// <summary>
-/// Kullanicinin favori ilanlari ve bildirim merkezi.
+/// Kullanicinin favori ilanlari icin ayrilan bir kontrol.
+/// Bildirimler icin ayrı bir tab yapıda sunulur.
 /// </summary>
 public sealed class FavoriBildirimKontrolu : UserControl
 {
@@ -19,6 +20,22 @@ public sealed class FavoriBildirimKontrolu : UserControl
     private readonly DataGridView _dgvFavoriler = new();
     private readonly DataGridView _dgvBildirimler = new();
     private readonly ModernButon _btnOkunduYap = new();
+
+    private readonly NeonBosDurum _favoriBos = new()
+    {
+        Simge = BosDurumSimgesi.Kalp,
+        Baslik = "Henüz favori ilan yok",
+        AltBaslik = "Beğendiğin ilanları favorilere ekleyerek buradan takip edebilirsin.",
+        Dock = DockStyle.Fill
+    };
+
+    private readonly NeonBosDurum _bildirimBos = new()
+    {
+        Simge = BosDurumSimgesi.Zil,
+        Baslik = "Bildirim yok",
+        AltBaslik = "Teklif, sipariş ve mesaj hareketleri burada görünecek.",
+        Dock = DockStyle.Fill
+    };
 
     private IReadOnlyList<Ilan> _favoriler = Array.Empty<Ilan>();
 
@@ -41,11 +58,14 @@ public sealed class FavoriBildirimKontrolu : UserControl
         BackColor = TemaRenkleri.ArkaPlan;
         Padding = new Padding(22);
 
-        var sekmeler = new TabControl { Dock = DockStyle.Fill, Font = TemaRenkleri.AltBaslikFont(9.5f) };
-        KoyuSekmeStili.Uygula(sekmeler);
-        var tabFav = new TabPage("❤️ Favori İlanlarım") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
-        var tabBildirim = new TabPage("🔔 Bildirimlerim") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
+        // Sekme şerisi - favori ve bildirimler için ayrı tabler
+        var sekmeler = new SekmeKontrolu { Dock = DockStyle.Fill };
+        var tabFav = sekmeler.SekmeEkle("❤️ Favori İlanlarım");
+        var tabBildirim = sekmeler.SekmeEkle("🔔 Bildirimlerim");
+        tabFav.Padding = new Padding(2);
+        tabBildirim.Padding = new Padding(2);
 
+        // --- FAVORİLER TABI ---
         TabloStili.Uygula(_dgvFavoriler);
         _dgvFavoriler.Dock = DockStyle.Fill;
         _dgvFavoriler.DoubleClick += async (_, _) =>
@@ -59,15 +79,27 @@ public sealed class FavoriBildirimKontrolu : UserControl
                 await YenileAsync();
             }
         };
-        tabFav.Controls.Add(_dgvFavoriler);
+        var favoriAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.ArkaPlan };
+        favoriAlani.Controls.Add(_dgvFavoriler);
+        favoriAlani.Controls.Add(_favoriBos);
+        _favoriBos.BringToFront();
+        _favoriBos.Visible = false;
+        tabFav.Controls.Add(favoriAlani);
 
+        // --- BILDİRİMLER TABI ---
         TabloStili.Uygula(_dgvBildirimler);
         _dgvBildirimler.Dock = DockStyle.Fill;
 
-        var altBar = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(0, 10, 0, 0) };
+        var bildirimAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.ArkaPlan };
+        bildirimAlani.Controls.Add(_dgvBildirimler);
+        bildirimAlani.Controls.Add(_bildirimBos);
+        _bildirimBos.BringToFront();
+        _bildirimBos.Visible = false;
+
+        var bildirimAltBar = new Panel { Dock = DockStyle.Bottom, Height = 44, BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(0, 8, 0, 0) };
         _btnOkunduYap.Text = "✔ Tümünü Okundu İşaretle";
-        _btnOkunduYap.Size = new Size(220, 38);
-        _btnOkunduYap.Location = new Point(0, 10);
+        _btnOkunduYap.Size = new Size(200, 34);
+        _btnOkunduYap.Location = new Point(0, 6);
         _btnOkunduYap.Click += async (_, _) =>
         {
             if (_oturum.AktifKullanici is null) return;
@@ -75,12 +107,11 @@ public sealed class FavoriBildirimKontrolu : UserControl
             await YenileAsync();
             ToastBildirim.Goster(this, "Bildirimler", "Tüm bildirimler okundu olarak işaretlendi.");
         };
-        altBar.Controls.Add(_btnOkunduYap);
+        bildirimAltBar.Controls.Add(_btnOkunduYap);
 
-        tabBildirim.Controls.Add(_dgvBildirimler);
-        tabBildirim.Controls.Add(altBar);
+        bildirimAlani.Controls.Add(bildirimAltBar);
 
-        sekmeler.TabPages.AddRange(new[] { tabFav, tabBildirim });
+        tabBildirim.Controls.Add(bildirimAlani);
         Controls.Add(sekmeler);
     }
 
@@ -90,6 +121,7 @@ public sealed class FavoriBildirimKontrolu : UserControl
         int id = _oturum.AktifKullanici.KullaniciId;
 
         _favoriler = await _sosyalServis.FavorileriListeleAsync(id);
+        _favoriBos.Visible = _favoriler.Count == 0;
         _dgvFavoriler.DataSource = _favoriler.Select(i => new
         {
             Tür = i.IlanTuru,
@@ -101,6 +133,7 @@ public sealed class FavoriBildirimKontrolu : UserControl
         }).ToList();
 
         var bildirimler = await _sosyalServis.BildirimleriGetirAsync(id);
+        _bildirimBos.Visible = bildirimler.Count == 0;
         _dgvBildirimler.DataSource = bildirimler.Select(b => new
         {
             Durum = b.OkunduMu ? "Okundu" : "Yeni",

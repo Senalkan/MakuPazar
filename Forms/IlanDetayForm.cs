@@ -189,10 +189,8 @@ public sealed class IlanDetayForm : Form
 
         _picFoto.Image?.Dispose();
         _picFoto.Image = null;
-        if (!string.IsNullOrWhiteSpace(_ilan.KapakFotoYolu) && File.Exists(_ilan.KapakFotoYolu))
-        {
-            _picFoto.Image = Image.FromFile(_ilan.KapakFotoYolu);
-        }
+        if (!string.IsNullOrWhiteSpace(_ilan.KapakFotoYolu))
+            _picFoto.Image = GorselYukleyici.Yukle(_ilan.KapakFotoYolu, out _);
 
         _btnFavori.Text = _ilan.FavorideMi ? "💔 Favoriden Çıkar" : "❤️ Favorilere Ekle";
 
@@ -202,7 +200,7 @@ public sealed class IlanDetayForm : Form
         _btnSil.Visible = kendiIlani || _oturum.YoneticiMi;
         _btnMesaj.Visible = !kendiIlani;
         _btnBirincil.Visible = !kendiIlani && aktif;
-        _btnBirincil.Text = satis ? "🛒 Satın Alma Talebi Oluştur" : "🤝 Ürün / Fiyat Teklifi Ver";
+        _btnBirincil.Text = satis ? "🛒 Satın Alma Teklifi Gönder" : "🤝 Ürün / Fiyat Teklifi Ver";
     }
 
     private async Task FavoriToggleAsync()
@@ -230,11 +228,38 @@ public sealed class IlanDetayForm : Form
 
         if (_ilan.IlanTuru == IlanTurleri.Satis)
         {
-            string? nokta = GirdiKutusuSor("Elden Teslim Talebi", "Kampüs içi teslim noktası:", "MAKÜ İstiklal Yerleşkesi Kütüphane Önü");
+            string? tutarMetni = GirdiKutusuSor(
+                "Satın Alma Teklifi",
+                $"'{_ilan.Baslik}' için teklif tutarınız (₺):",
+                _ilan.GosterilenTutar.ToString("0.##"));
+
+            if (!decimal.TryParse(
+                    tutarMetni?.Replace(',', '.'),
+                    System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out decimal tutar) || tutar <= 0)
+                return;
+
+            string? nokta = GirdiKutusuSor("Satın Alma Talebi", "Kampüs içi teslim noktası:", "MAKÜ İstiklal Yerleşkesi Kütüphane Önü");
             if (string.IsNullOrWhiteSpace(nokta)) return;
 
-            var sonuc = await _sosyalServis.SiparisOlusturAsync(_ilan.IlanId, _oturum.AktifKullanici.KullaniciId, nokta, _ilan.Fiyat);
-            ToastBildirim.Goster(this, sonuc.Basarili ? "Talep Oluşturuldu" : "Hata", sonuc.Mesaj, sonuc.Basarili);
+            var sonuc = await _teklifServisi.TeklifGonderAsync(new TeklifGonderIstegi
+            {
+                IlanId = _ilan.IlanId,
+                TeklifVerenId = _oturum.AktifKullanici.KullaniciId,
+                TeklifTutari = tutar,
+                Aciklama = "Satın alma talebi",
+                TeslimNoktasi = nokta
+            });
+
+            ToastBildirim.Goster(
+                this,
+                sonuc.Basarili ? "Satın Alma Talebi Gönderildi" : "Hata",
+                sonuc.Basarili
+                    ? "Talebiniz satıcıya teklif olarak iletildi. Satıcı kabul ederse sipariş otomatik oluşur; Teklifler ekranından takip edebilirsiniz."
+                    : sonuc.Mesaj,
+                sonuc.Basarili);
+
             if (sonuc.Basarili) DegisiklikYapildi = true;
         }
         else

@@ -5,8 +5,7 @@ using MakuPazar.WinForms.UI;
 namespace MakuPazar.WinForms.Controls;
 
 /// <summary>
-/// Ana Sayfa: Arama, 2. el kategorileri, filtreleme, siralama, rastgele/guncel ilan kartlari
-/// ve bos durumda "Su an ilan yok" gorunumu.
+/// Ana Sayfa: Arama, filtreleme, ilan kartları ve boş durum.
 /// </summary>
 public sealed class AnaSayfaKontrolu : UserControl
 {
@@ -54,25 +53,43 @@ public sealed class AnaSayfaKontrolu : UserControl
 
     private void ArayuzuOlustur()
     {
-        // Ust Arama ve Filtre Karti
+        // ========== ÜST KART: Arama + Filtreler (duyarlı tablo düzeni) ==========
         var filtreKart = new YuvarlakKartPanel
         {
             Dock = DockStyle.Top,
-            Height = 128,
+            Height = 132,
             KartRengi = TemaRenkleri.KartArkaPlan,
             KenarlikRengi = TemaRenkleri.Kenarlik,
-            Padding = new Padding(16)
+            Padding = new Padding(16, 14, 16, 12)
         };
 
-        // 1. Satir: Arama kutusu + Ara + Yeni Ilan
+        var filtreDuzen = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            ColumnCount = 5,
+            RowCount = 4,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        filtreDuzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26f)); // Kategori
+        filtreDuzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15f)); // İlan türü
+        filtreDuzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15f)); // Ürün durumu
+        filtreDuzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f)); // Fiyat aralığı
+        filtreDuzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f)); // Sıralama
+        filtreDuzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
+        filtreDuzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 10f));
+        filtreDuzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
+        filtreDuzen.RowStyles.Add(new RowStyle(SizeType.Absolute, 32f));
+
+        // --- SATIR 1: Arama kutusu (3 kolon) + Ara + İlan Ver ---
         _txtArama.PlaceholderText = "Ürün, ders kitabı, hesap makinesi veya anahtar kelime ara...";
         _txtArama.BackColor = TemaRenkleri.GirdiArkaPlan;
         _txtArama.ForeColor = TemaRenkleri.MetinKoyu;
         _txtArama.BorderStyle = BorderStyle.FixedSingle;
         _txtArama.Font = TemaRenkleri.GovdeFont(10.5f);
-        _txtArama.Location = new Point(16, 16);
-        _txtArama.Size = new Size(560, 32);
-        _txtArama.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        _txtArama.Dock = DockStyle.Fill;
+        _txtArama.Margin = new Padding(0, 0, 10, 0);
         _txtArama.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -83,22 +100,47 @@ public sealed class AnaSayfaKontrolu : UserControl
         };
 
         _btnAra.Text = "🔍 Ara / Filtrele";
-        _btnAra.Size = new Size(146, 34);
-        _btnAra.Location = new Point(588, 15);
-        _btnAra.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _btnAra.Dock = DockStyle.Fill;
+        _btnAra.Margin = new Padding(0, 0, 10, 0);
         _btnAra.Click += async (_, _) => await IlanlariYukleAsync();
 
         _btnYeniIlan.Text = "+ İlan Ver";
-        _btnYeniIlan.Size = new Size(138, 34);
-        _btnYeniIlan.Location = new Point(744, 15);
-        _btnYeniIlan.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _btnYeniIlan.Dock = DockStyle.Fill;
+        _btnYeniIlan.Margin = Padding.Empty;
         _btnYeniIlan.NormalRenk = TemaRenkleri.Basari;
         _btnYeniIlan.HoverRenk = Color.FromArgb(5, 150, 105);
         _btnYeniIlan.Click += async (_, _) => await YeniIlanAcAsync();
 
-        // 2. Satir: Kategori, Tur, Durum, Min-Max Fiyat, Siralama
-        FiltreCombo(_cmbKategori, 16, 68, 178);
-        FiltreCombo(_cmbTur, 204, 68, 126);
+        filtreDuzen.Controls.Add(_txtArama, 0, 0);
+        filtreDuzen.SetColumnSpan(_txtArama, 3);
+        filtreDuzen.Controls.Add(_btnAra, 3, 0);
+        filtreDuzen.Controls.Add(_btnYeniIlan, 4, 0);
+
+        // --- SATIR 2: Filtre etiketleri ---
+        filtreDuzen.Controls.Add(FiltreEtiketi("Kategori"), 0, 2);
+        filtreDuzen.Controls.Add(FiltreEtiketi("İlan Türü"), 1, 2);
+        filtreDuzen.Controls.Add(FiltreEtiketi("Ürün Durumu"), 2, 2);
+        filtreDuzen.Controls.Add(FiltreEtiketi("Fiyat (Min - Max)"), 3, 2);
+        filtreDuzen.Controls.Add(FiltreEtiketi("Sıralama"), 4, 2);
+
+        // --- SATIR 3: Filtre alanları ---
+        FiltreCombo(_cmbKategori, new Padding(0, 0, 10, 0));
+        _cmbKategori.Items.AddRange(new object[]
+        {
+            new Secenek("Tüm Kategoriler", ""),
+            new Secenek("Elektronik", "1"),
+            new Secenek("Edebiyat", "2"),
+            new Secenek("Müzik", "3"),
+            new Secenek("Spor", "4"),
+            new Secenek("Giyim", "5"),
+            new Secenek("Kitap", "6"),
+            new Secenek("Mobilya", "7"),
+            new Secenek("Diğer", "8")
+        });
+        _cmbKategori.SelectedIndex = 0;
+        filtreDuzen.Controls.Add(_cmbKategori, 0, 3);
+
+        FiltreCombo(_cmbTur, new Padding(0, 0, 10, 0));
         _cmbTur.Items.AddRange(new object[]
         {
             new Secenek("Tüm İlanlar", ""),
@@ -106,8 +148,9 @@ public sealed class AnaSayfaKontrolu : UserControl
             new Secenek("Aranan / İhtiyaç", IlanTurleri.Ihtiyac)
         });
         _cmbTur.SelectedIndex = 0;
+        filtreDuzen.Controls.Add(_cmbTur, 1, 3);
 
-        FiltreCombo(_cmbDurum, 340, 68, 118);
+        FiltreCombo(_cmbDurum, new Padding(0, 0, 10, 0));
         _cmbDurum.Items.AddRange(new object[]
         {
             new Secenek("Tüm Durumlar", ""),
@@ -117,11 +160,28 @@ public sealed class AnaSayfaKontrolu : UserControl
             new Secenek("Orta", UrunDurumlari.Orta)
         });
         _cmbDurum.SelectedIndex = 0;
+        filtreDuzen.Controls.Add(_cmbDurum, 2, 3);
 
-        FiyatKutusu(_txtMinFiyat, "Min ₺", 468, 68, 76);
-        FiyatKutusu(_txtMaxFiyat, "Max ₺", 552, 68, 76);
+        var fiyatAlani = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 10, 0),
+            Padding = Padding.Empty
+        };
+        fiyatAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        fiyatAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        fiyatAlani.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-        FiltreCombo(_cmbSiralama, 638, 68, 244);
+        FiyatKutusu(_txtMinFiyat, "Min ₺", new Padding(0, 0, 6, 0));
+        FiyatKutusu(_txtMaxFiyat, "Max ₺", Padding.Empty);
+        fiyatAlani.Controls.Add(_txtMinFiyat, 0, 0);
+        fiyatAlani.Controls.Add(_txtMaxFiyat, 1, 0);
+        filtreDuzen.Controls.Add(fiyatAlani, 3, 3);
+
+        FiltreCombo(_cmbSiralama, Padding.Empty);
         _cmbSiralama.Items.AddRange(new object[]
         {
             new Secenek("Rastgele / Öne Çıkanlar", IlanSiralamalari.Rastgele),
@@ -132,27 +192,24 @@ public sealed class AnaSayfaKontrolu : UserControl
             new Secenek("En Çok Görüntülenen", IlanSiralamalari.EnCokGoruntulenen)
         });
         _cmbSiralama.SelectedIndex = 0;
+        filtreDuzen.Controls.Add(_cmbSiralama, 4, 3);
 
         _cmbKategori.SelectedIndexChanged += async (_, _) => { if (IsHandleCreated) await IlanlariYukleAsync(); };
         _cmbTur.SelectedIndexChanged += async (_, _) => { if (IsHandleCreated) await IlanlariYukleAsync(); };
         _cmbDurum.SelectedIndexChanged += async (_, _) => { if (IsHandleCreated) await IlanlariYukleAsync(); };
         _cmbSiralama.SelectedIndexChanged += async (_, _) => { if (IsHandleCreated) await IlanlariYukleAsync(); };
 
-        filtreKart.Controls.AddRange(new Control[]
-        {
-            _txtArama, _btnAra, _btnYeniIlan,
-            _cmbKategori, _cmbTur, _cmbDurum, _txtMinFiyat, _txtMaxFiyat, _cmbSiralama
-        });
+        filtreKart.Controls.Add(filtreDuzen);
 
-        // Bilgi satiri
-        _lblSonucSayisi.Font = TemaRenkleri.KucukFont(9.25f);
-        _lblSonucSayisi.ForeColor = TemaRenkleri.MetinSoluk;
+        // ========== BİLGİ SATIRI ==========
         _lblSonucSayisi.Dock = DockStyle.Top;
         _lblSonucSayisi.Height = 28;
+        _lblSonucSayisi.Font = TemaRenkleri.KucukFont(9.25f);
+        _lblSonucSayisi.ForeColor = TemaRenkleri.MetinSoluk;
         _lblSonucSayisi.TextAlign = ContentAlignment.MiddleLeft;
         _lblSonucSayisi.Padding = new Padding(4, 6, 0, 0);
 
-        // Ilan Akisi ve Bos Durum
+        // ========== İLAN AKIŞI VE BOŞ DURUM ==========
         var listeAlani = new CiftTamponluPanel
         {
             Dock = DockStyle.Fill,
@@ -171,36 +228,48 @@ public sealed class AnaSayfaKontrolu : UserControl
 
         var bosKart = new YuvarlakKartPanel
         {
-            Size = new Size(440, 210),
+            Size = new Size(480, 350),
             KartRengi = TemaRenkleri.KartArkaPlan,
             KenarlikRengi = TemaRenkleri.Kenarlik
         };
+
+        var neonBosDurum = new NeonBosDurum
+        {
+            Simge = BosDurumSimgesi.Ara,
+            Location = new Point(40, 20),
+            Size = new Size(400, 180),
+            BackColor = TemaRenkleri.KartArkaPlan
+        };
+
         var lblBosBaslik = new Label
         {
             Text = "Şu an ilan yok",
-            Font = TemaRenkleri.BaslikFont(16f),
+            Font = TemaRenkleri.BaslikFont(18f),
             ForeColor = TemaRenkleri.MetinKoyu,
-            AutoSize = true,
-            Location = new Point(140, 44)
+            BackColor = Color.Transparent,
+            Location = new Point(0, 200),
+            Size = new Size(480, 36),
+            TextAlign = ContentAlignment.MiddleCenter
         };
         var lblBosAlt = new Label
         {
-            Text = "Aradığın kriterde veya kampüste henüz yayınlanmış bir ilan bulunmuyor. İlk ilanı sen paylaşabilirsin.",
-            Font = TemaRenkleri.GovdeFont(9.5f),
+            Text = "Aradığın kriterde veya kampüste henüz yayınlanmış bir ilan bulunmuyor.\nİlk ilanı sen paylaşabilirsin.",
+            Font = TemaRenkleri.GovdeFont(10f),
             ForeColor = TemaRenkleri.MetinSoluk,
-            Location = new Point(36, 84),
-            Size = new Size(368, 46),
+            BackColor = Color.Transparent,
+            Location = new Point(40, 240),
+            Size = new Size(400, 50),
             TextAlign = ContentAlignment.TopCenter
         };
         var btnIlkIlan = new ModernButon
         {
             Text = "+ İlk İlanı Oluştur",
-            Size = new Size(200, 40),
-            Location = new Point(120, 144)
+            Size = new Size(220, 44),
+            Location = new Point(130, 300)
         };
         btnIlkIlan.Click += async (_, _) => await YeniIlanAcAsync();
 
-        bosKart.Controls.AddRange(new Control[] { lblBosBaslik, lblBosAlt, btnIlkIlan });
+        bosKart.Controls.AddRange(new Control[] { neonBosDurum, lblBosBaslik, lblBosAlt, btnIlkIlan });
         _bosDurumPaneli.Controls.Add(bosKart);
         _bosDurumPaneli.Resize += (_, _) =>
         {
@@ -211,30 +280,99 @@ public sealed class AnaSayfaKontrolu : UserControl
         listeAlani.Controls.Add(_ilanAkisi);
         listeAlani.Controls.Add(_bosDurumPaneli);
 
-        Controls.Add(listeAlani);
-        Controls.Add(_lblSonucSayisi);
-        Controls.Add(filtreKart);
+        // Sıralama: filtre kartı → bilgi satırı → liste alanı
+        var kok = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            ColumnCount = 1,
+            RowCount = 3,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        kok.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 140f));
+        kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 28f));
+        kok.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        filtreKart.Dock = DockStyle.Fill;
+        filtreKart.Margin = new Padding(0, 0, 0, 8);
+
+        _lblSonucSayisi.Dock = DockStyle.Fill;
+        _lblSonucSayisi.Padding = new Padding(4, 0, 0, 0);
+        _lblSonucSayisi.Margin = Padding.Empty;
+
+        listeAlani.Dock = DockStyle.Fill;
+        listeAlani.Margin = Padding.Empty;
+
+        kok.Controls.Add(filtreKart, 0, 0);
+        kok.Controls.Add(_lblSonucSayisi, 0, 1);
+        kok.Controls.Add(listeAlani, 0, 2);
+
+        Controls.Add(kok);
     }
 
-    private static void FiltreCombo(ComboBox cmb, int x, int y, int genislik)
+    private static Label FiltreEtiketi(string metin) => new()
+    {
+        Text = metin,
+        Dock = DockStyle.Fill,
+        AutoSize = false,
+        TextAlign = ContentAlignment.BottomLeft,
+        Font = TemaRenkleri.AltBaslikFont(8.5f),
+        ForeColor = TemaRenkleri.MetinSoluk,
+        Margin = new Padding(0, 0, 10, 0)
+    };
+
+    private static void FiltreCombo(ComboBox cmb, Padding kenarBosluk)
     {
         cmb.DropDownStyle = ComboBoxStyle.DropDownList;
+        cmb.FlatStyle = FlatStyle.Flat;
         cmb.BackColor = TemaRenkleri.GirdiArkaPlan;
         cmb.ForeColor = TemaRenkleri.MetinKoyu;
         cmb.Font = TemaRenkleri.GovdeFont(9.25f);
-        cmb.Location = new Point(x, y);
-        cmb.Size = new Size(genislik, 30);
+        cmb.Dock = DockStyle.Fill;
+        cmb.Margin = kenarBosluk;
+        cmb.DrawMode = DrawMode.OwnerDrawFixed;
+        cmb.DrawItem += FiltreCombo_DrawItem;
     }
 
-    private static void FiyatKutusu(TextBox txt, string placeholder, int x, int y, int genislik)
+    private static void FiltreCombo_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0) return;
+        if (sender is not ComboBox cmb) return;
+
+        e.DrawBackground();
+
+        string metin = cmb.Items[e.Index]?.ToString() ?? string.Empty;
+
+        if (e.Index == cmb.SelectedIndex)
+        {
+            using var selectedBrush = new SolidBrush(Color.FromArgb(55, TemaRenkleri.Mor));
+            e.Graphics.FillRectangle(selectedBrush, e.Bounds);
+            using var selectedText = new SolidBrush(Color.White);
+            e.Graphics.DrawString(metin, cmb.Font, selectedText, e.Bounds.Left + 8, e.Bounds.Top + 2);
+        }
+        else
+        {
+            using var normalBrush = new SolidBrush(cmb.BackColor);
+            e.Graphics.FillRectangle(normalBrush, e.Bounds);
+            using var normalText = new SolidBrush(TemaRenkleri.MetinKoyu);
+            e.Graphics.DrawString(metin, cmb.Font, normalText, e.Bounds.Left + 8, e.Bounds.Top + 2);
+        }
+
+        using var divider = new Pen(Color.FromArgb(40, 50, 60), 1f);
+        e.Graphics.DrawLine(divider, e.Bounds.X, e.Bounds.Bottom - 2, e.Bounds.Right, e.Bounds.Bottom - 2);
+    }
+
+    private static void FiyatKutusu(TextBox txt, string placeholder, Padding kenarBosluk)
     {
         txt.PlaceholderText = placeholder;
         txt.BackColor = TemaRenkleri.GirdiArkaPlan;
         txt.ForeColor = TemaRenkleri.MetinKoyu;
         txt.BorderStyle = BorderStyle.FixedSingle;
         txt.Font = TemaRenkleri.GovdeFont(9.25f);
-        txt.Location = new Point(x, y);
-        txt.Size = new Size(genislik, 28);
+        txt.Dock = DockStyle.Fill;
+        txt.Margin = kenarBosluk;
     }
 
     public async Task YenileAsync()
@@ -316,7 +454,7 @@ public sealed class AnaSayfaKontrolu : UserControl
 
         var kart = new YuvarlakKartPanel
         {
-            Size = new Size(276, 312),
+            Size = new Size(280, 320),
             Margin = new Padding(0, 0, 14, 14),
             KartRengi = TemaRenkleri.KartArkaPlan,
             KenarlikRengi = TemaRenkleri.Kenarlik,
@@ -328,14 +466,16 @@ public sealed class AnaSayfaKontrolu : UserControl
         var pic = new PictureBox
         {
             Location = new Point(12, 12),
-            Size = new Size(252, 140),
+            Size = new Size(256, 150),
             SizeMode = PictureBoxSizeMode.Zoom,
             BackColor = TemaRenkleri.GirdiArkaPlan,
             Cursor = Cursors.Hand
         };
-        if (!string.IsNullOrWhiteSpace(ilan.KapakFotoYolu) && File.Exists(ilan.KapakFotoYolu))
+        var kapakFoto = GorselYukleyici.Yukle(ilan.KapakFotoYolu, out _);
+        if (kapakFoto is not null)
         {
-            pic.Image = Image.FromFile(ilan.KapakFotoYolu);
+            pic.Image = kapakFoto;
+            pic.Disposed += (_, _) => pic.Image?.Dispose();
         }
         else
         {
@@ -355,15 +495,15 @@ public sealed class AnaSayfaKontrolu : UserControl
             BackColor = satis ? TemaRenkleri.Mor : TemaRenkleri.Uyari,
             AutoSize = true,
             Padding = new Padding(7, 2, 7, 2),
-            Location = new Point(12, 162)
+            Location = new Point(12, 172)
         };
 
         var lblFiyat = new Label
         {
             Text = satis ? $"{ilan.GosterilenTutar:N2} ₺" : $"Bütçe: {ilan.GosterilenTutar:N2} ₺",
-            Font = TemaRenkleri.BaslikFont(13f),
+            Font = TemaRenkleri.BaslikFont(14f),
             ForeColor = TemaRenkleri.Basari,
-            Location = new Point(12, 188),
+            Location = new Point(12, 198),
             AutoSize = true
         };
 
@@ -372,8 +512,8 @@ public sealed class AnaSayfaKontrolu : UserControl
             Text = ilan.Baslik,
             Font = TemaRenkleri.AltBaslikFont(10.5f),
             ForeColor = TemaRenkleri.MetinKoyu,
-            Location = new Point(12, 218),
-            Size = new Size(252, 40),
+            Location = new Point(12, 228),
+            Size = new Size(256, 44),
             AutoEllipsis = true,
             UseMnemonic = false
         };
@@ -383,8 +523,8 @@ public sealed class AnaSayfaKontrolu : UserControl
             Text = $"{ilan.KategoriAdi} • 👁 {ilan.GoruntulenmeSayisi}\n{ilan.SaticiAdSoyad}",
             Font = TemaRenkleri.KucukFont(8.5f),
             ForeColor = TemaRenkleri.MetinSoluk,
-            Location = new Point(12, 262),
-            Size = new Size(252, 36),
+            Location = new Point(12, 276),
+            Size = new Size(256, 36),
             UseMnemonic = false
         };
 

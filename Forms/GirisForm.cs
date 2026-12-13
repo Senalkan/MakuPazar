@@ -18,10 +18,13 @@ public sealed class GirisForm : Form
     private readonly CiftTamponluPanel _sagIcerik = new();
     private readonly Panel _girisPaneli = new();
     private readonly Panel _kayitPaneli = new();
-    private readonly Button _tabGiris = new();
-    private readonly Button _tabKayit = new();
+    private readonly SekmeButonu _tabGiris = new();
+    private readonly SekmeButonu _tabKayit = new();
     private readonly Panel _tabAltCizgi = new();
-    private readonly Label _lblPlatformNotu = new();
+    private readonly YuvarlakKartPanel _kart = new();
+
+    private const int GIRIS_KART_YUKSEKLIGI = 424;
+    private const int KAYIT_KART_YUKSEKLIGI = 490;
 
     // Giris alanlari
     private readonly TextBox _txtGirisKimlik = new();
@@ -61,82 +64,103 @@ public sealed class GirisForm : Form
 
     private void ArayuzuOlustur()
     {
-        // Sol Hero Panel
-        var solHero = new CiftTamponluPanel
+        // Sol marka rayi: sade, sadece kimlik ve tek satirlik vaat
+        var solRay = new CiftTamponluPanel
         {
             Dock = DockStyle.Left,
-            Width = 380,
-            Padding = new Padding(34)
+            Width = 336
         };
-        solHero.Paint += (_, e) =>
-        {
-            using var firca = new LinearGradientBrush(
-                solHero.ClientRectangle,
-                TemaRenkleri.Lacivert,
-                Color.FromArgb(46, 38, 118),
-                LinearGradientMode.ForwardDiagonal);
-            e.Graphics.FillRectangle(firca, solHero.ClientRectangle);
-        };
+        solRay.Paint += SolRayiCiz;
 
-        var lblLogo = new Label
+        var logoKutusu = new CiftTamponluPanel
+        {
+            Location = new Point(36, 58),
+            Size = new Size(56, 56),
+            BackColor = Color.Transparent
+        };
+        logoKutusu.Paint += (_, e) => LogoIsaretiCiz(e.Graphics, logoKutusu.ClientRectangle);
+
+        var lblMarka = new Label
         {
             Text = "MaküPazar",
-            Font = TemaRenkleri.BaslikFont(26f),
+            Font = TemaRenkleri.BaslikFont(23f),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
-            Location = new Point(34, 54),
+            Location = new Point(34, 128),
             AutoSize = true
         };
 
         var lblSlogan = new Label
         {
-            Text = "Üniversite portalıyla bütünleşik\nikinci el alışveriş ve\nihtiyaç ilanları modülü.",
+            Text = "Kampüste al, sat, paylaş.",
             Font = TemaRenkleri.GovdeFont(11.5f),
             ForeColor = Color.FromArgb(203, 213, 225),
             BackColor = Color.Transparent,
-            Location = new Point(36, 114),
-            Size = new Size(310, 88)
+            Location = new Point(36, 178),
+            AutoSize = true
         };
 
-        var lblOzellikler = new Label
+        var lblAciklama = new Label
         {
-            Text = "• Öğrenci numarası ile güvenli giriş\n" +
-                   "• Okul Bilgi Sistemi (OBS) uyumlu profil\n" +
-                   "• Kampüs içi elden teslim güveni\n" +
-                   "• İkinci el alışveriş ve ihtiyaç ilanları",
-            Font = TemaRenkleri.GovdeFont(10f),
-            ForeColor = Color.FromArgb(165, 180, 210),
+            Text = "Öğrenci numaranla giriş yap,\nikinci el ilanlarını keşfet.",
+            Font = TemaRenkleri.GovdeFont(9.5f),
+            ForeColor = TemaRenkleri.MetinSoluk,
             BackColor = Color.Transparent,
-            Location = new Point(36, 228),
-            Size = new Size(315, 130)
+            Location = new Point(36, 208),
+            Size = new Size(264, 46)
         };
 
-        _lblPlatformNotu.Text = "MAKÜ Kampüs İkinci El & İhtiyaç Platformu";
-        _lblPlatformNotu.Font = TemaRenkleri.KucukFont(9f);
-        _lblPlatformNotu.ForeColor = TemaRenkleri.MetinSoluk;
-        _lblPlatformNotu.BackColor = TemaRenkleri.KartArkaPlan;
-        _lblPlatformNotu.AutoSize = true;
-        _lblPlatformNotu.Padding = new Padding(12, 6, 12, 6);
-        _lblPlatformNotu.Location = new Point(36, 526);
+        var neonVitrin = new NeonVitrinAnimasyonu
+        {
+            Location = new Point(36, 278),
+            Size = new Size(264, 236)
+        };
 
-        solHero.Controls.Add(lblLogo);
-        solHero.Controls.Add(lblSlogan);
-        solHero.Controls.Add(lblOzellikler);
-        solHero.Controls.Add(_lblPlatformNotu);
+        var altBilgi = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 74,
+            BackColor = Color.Transparent
+        };
+
+        var altCizgi = new Panel
+        {
+            Location = new Point(36, 18),
+            Size = new Size(264, 1),
+            BackColor = Color.FromArgb(40, 48, 78)
+        };
+
+        var lblAltBilgi = new Label
+        {
+            Text = "MAKÜ · Kampüs İçi İkinci El Platformu",
+            Font = TemaRenkleri.KucukFont(8.5f),
+            ForeColor = Color.FromArgb(124, 136, 166),
+            BackColor = Color.Transparent,
+            Location = new Point(36, 30),
+            AutoSize = true
+        };
+
+        altBilgi.Controls.Add(altCizgi);
+        altBilgi.Controls.Add(lblAltBilgi);
+
+        solRay.Controls.Add(logoKutusu);
+        solRay.Controls.Add(lblMarka);
+        solRay.Controls.Add(lblSlogan);
+        solRay.Controls.Add(lblAciklama);
+        solRay.Controls.Add(neonVitrin);
+        solRay.Controls.Add(altBilgi);
 
         // Sag Form Alani
         _sagIcerik.Dock = DockStyle.Fill;
         _sagIcerik.BackColor = TemaRenkleri.ArkaPlan;
         _sagIcerik.Padding = new Padding(36, 24, 36, 24);
 
-        var kart = new YuvarlakKartPanel
-        {
-            Location = new Point(42, 24),
-            Size = new Size(512, 558),
-            Padding = new Padding(28),
-            KartRengi = TemaRenkleri.KartArkaPlan,
-            KenarlikRengi = TemaRenkleri.Kenarlik
-        };
+        var kart = _kart;
+        kart.Location = new Point(76, 26);
+        kart.Size = new Size(512, GIRIS_KART_YUKSEKLIGI);
+        kart.Padding = new Padding(28);
+        kart.KartRengi = TemaRenkleri.KartArkaPlan;
+        kart.KenarlikRengi = TemaRenkleri.Kenarlik;
 
         // Sekme Basliklari
         _tabGiris.Text = "Öğrenci Girişi";
@@ -157,16 +181,16 @@ public sealed class GirisForm : Form
 
         // Giris Paneli
         _girisPaneli.Location = new Point(28, 86);
-        _girisPaneli.Size = new Size(456, 440);
+        _girisPaneli.Size = new Size(456, 340);
         _girisPaneli.BackColor = TemaRenkleri.KartArkaPlan;
 
         var lblGirisAciklama = new Label
         {
-            Text = "Öğrenci numaranız ve şifrenizle giriş yapın.\nDemo sunumunda aşağıdaki demo kayıt sekmesini kullanabilirsiniz.",
+            Text = "Öğrenci numaranız ve şifrenizle giriş yapın.\nDemo için 'Demo Öğrenci Kaydı' sekmesini kullanın.",
             Font = TemaRenkleri.GovdeFont(9.5f),
             ForeColor = TemaRenkleri.MetinSoluk,
             Location = new Point(0, 4),
-            Size = new Size(450, 42)
+            Size = new Size(452, 44)
         };
 
         AlanEkle(_girisPaneli, "Öğrenci Numarası *", _txtGirisKimlik, 0, 58, 452);
@@ -180,11 +204,11 @@ public sealed class GirisForm : Form
 
         var lblSimulasyonIpucu = new Label
         {
-            Text = "Henüz tanımlı bir demo öğrenciniz yoksa üstten 'Demo Öğrenci Kaydı' sekmesini kullanın.",
+            Text = "Demo hesabınız yoksa yukarıdaki sekmeden oluşturabilirsiniz.",
             Font = TemaRenkleri.KucukFont(8.75f),
             ForeColor = TemaRenkleri.MetinSoluk,
-            Location = new Point(0, 294),
-            Size = new Size(452, 32)
+            Location = new Point(0, 292),
+            Size = new Size(452, 24)
         };
 
         _girisPaneli.Controls.Add(lblGirisAciklama);
@@ -193,17 +217,17 @@ public sealed class GirisForm : Form
 
         // Okul DB Simulasyonu Paneli
         _kayitPaneli.Location = new Point(28, 80);
-        _kayitPaneli.Size = new Size(456, 456);
+        _kayitPaneli.Size = new Size(456, 400);
         _kayitPaneli.BackColor = TemaRenkleri.KartArkaPlan;
         _kayitPaneli.Visible = false;
 
         var lblSimAciklama = new Label
         {
-            Text = "Okul sistemi henüz bağlı olmadığı için bu sekme, sunumda kullanılacak demo öğrenci kaydını oluşturur. Öğrenci numarası zorunludur; profil bilgileri sonradan değiştirilemez.",
+            Text = "Okul sistemi bağlı olmadığı için bu sekme demo kayıt oluşturur. Öğrenci numarası zorunludur; profil bilgileri sonradan değiştirilemez.",
             Font = TemaRenkleri.KucukFont(8.75f),
             ForeColor = TemaRenkleri.MetinSoluk,
             Location = new Point(0, 0),
-            Size = new Size(452, 36)
+            Size = new Size(452, 44)
         };
 
         AlanEkle(_kayitPaneli, "Öğrenci Numarası *", _txtKayitOgrNo, 0, 44, 218);
@@ -229,10 +253,104 @@ public sealed class GirisForm : Form
         kart.Controls.Add(_kayitPaneli);
 
         _sagIcerik.Controls.Add(kart);
+
+        _sagIcerik.Resize += (_, _) => KartiOrtala();
+
         Controls.Add(_sagIcerik);
-        Controls.Add(solHero);
+        Controls.Add(solRay);
+
+        KartiOrtala();
 
         AcceptButton = _btnGiris;
+    }
+
+    /// <summary>
+    /// Form kartini sag alanda yatay ve dikey olarak ortalar.
+    /// </summary>
+    private void KartiOrtala()
+    {
+        if (_kart.Parent is null) return;
+
+        _kart.Left = Math.Max(0, (_sagIcerik.ClientSize.Width - _kart.Width) / 2);
+        _kart.Top = Math.Max(0, (_sagIcerik.ClientSize.Height - _kart.Height) / 2);
+    }
+
+    /// <summary>
+    /// Sol marka rayinin arka planini cizer: dikey gradyan, yumusak mor isilti ve ince ayirici.
+    /// </summary>
+    private static void SolRayiCiz(object? gonderen, PaintEventArgs e)
+    {
+        if (gonderen is not Control ray) return;
+
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var alan = ray.ClientRectangle;
+        if (alan.Width <= 0 || alan.Height <= 0) return;
+
+        using (var zemin = new LinearGradientBrush(
+                   alan,
+                   Color.FromArgb(32, 27, 72),
+                   TemaRenkleri.ArkaPlan,
+                   LinearGradientMode.Vertical))
+        {
+            g.FillRectangle(zemin, alan);
+        }
+
+        // Alt koseye yayilan yumusak isilti
+        using (var isiltiYolu = new GraphicsPath())
+        {
+            isiltiYolu.AddEllipse(-160, alan.Height - 260, 420, 420);
+            using var isiltiFircasi = new PathGradientBrush(isiltiYolu)
+            {
+                CenterColor = Color.FromArgb(72, TemaRenkleri.Mor),
+                SurroundColors = new[] { Color.FromArgb(0, TemaRenkleri.Mor) }
+            };
+            g.FillPath(isiltiFircasi, isiltiYolu);
+        }
+
+        // Ust koseye cok hafif ikinci isilti
+        using (var ustIsilti = new GraphicsPath())
+        {
+            ustIsilti.AddEllipse(alan.Width - 200, -180, 360, 360);
+            using var ustFirca = new PathGradientBrush(ustIsilti)
+            {
+                CenterColor = Color.FromArgb(46, Color.FromArgb(139, 124, 255)),
+                SurroundColors = new[] { Color.FromArgb(0, Color.FromArgb(139, 124, 255)) }
+            };
+            g.FillPath(ustFirca, ustIsilti);
+        }
+
+        using var ayirici = new Pen(Color.FromArgb(38, 46, 76));
+        g.DrawLine(ayirici, alan.Width - 1, 0, alan.Width - 1, alan.Height);
+    }
+
+    /// <summary>
+    /// Marka logosu: gradyanli yuvarlatilmis kare icinde "M" harfi.
+    /// </summary>
+    private static void LogoIsaretiCiz(Graphics g, Rectangle alan)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var kutu = new Rectangle(alan.X + 1, alan.Y + 1, alan.Width - 3, alan.Height - 3);
+        using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(kutu, 16);
+
+        using (var firca = new LinearGradientBrush(
+                   kutu,
+                   Color.FromArgb(146, 132, 255),
+                   TemaRenkleri.Mor,
+                   LinearGradientMode.ForwardDiagonal))
+        {
+            g.FillPath(firca, yol);
+        }
+
+        using var yazi = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Point);
+        var olcum = g.MeasureString("M", yazi);
+        g.DrawString(
+            "M",
+            yazi,
+            Brushes.White,
+            alan.X + (alan.Width - olcum.Width) / 2f,
+            alan.Y + (alan.Height - olcum.Height) / 2f - 1);
     }
 
     private static void SekmeButonunuBicimlendir(Button btn, bool aktif)
@@ -255,6 +373,9 @@ public sealed class GirisForm : Form
 
         _tabAltCizgi.Left = simulasyonSekmesi ? 258 : 28;
         AcceptButton = simulasyonSekmesi ? _btnKayit : _btnGiris;
+
+        _kart.Height = simulasyonSekmesi ? KAYIT_KART_YUKSEKLIGI : GIRIS_KART_YUKSEKLIGI;
+        KartiOrtala();
 
         Control hedef = simulasyonSekmesi ? _kayitPaneli : _girisPaneli;
         AnimasyonYardimcisi.YukariKaymaGirisi(hedef, simulasyonSekmesi ? 80 : 86, 14, 180);
@@ -301,7 +422,12 @@ public sealed class GirisForm : Form
         }
         catch (Exception ex)
         {
-            ToastBildirim.Goster(this, "Bağlantı Hatası", ex.Message, basarili: false);
+            Program.HataKaydet(ex);
+            ToastBildirim.Goster(
+                this,
+                "Bağlantı Hatası",
+                "Giriş sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+                basarili: false);
         }
         finally
         {
@@ -337,11 +463,30 @@ public sealed class GirisForm : Form
         }
         catch (Exception ex)
         {
-            ToastBildirim.Goster(this, "Bağlantı Hatası", ex.Message, basarili: false);
+            Program.HataKaydet(ex);
+            ToastBildirim.Goster(
+                this,
+                "Bağlantı Hatası",
+                "Kayıt sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+                basarili: false);
         }
         finally
         {
             _btnKayit.Enabled = true;
         }
+    }
+
+    /// <summary>
+    /// Sekme basligi olarak kullanilan, klavye odagi almayan buton (odak cercevesi cizilmez).
+    /// </summary>
+    private sealed class SekmeButonu : Button
+    {
+        public SekmeButonu()
+        {
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+        }
+
+        protected override bool ShowFocusCues => false;
     }
 }

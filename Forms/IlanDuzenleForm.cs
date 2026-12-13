@@ -53,8 +53,20 @@ public sealed class IlanDuzenleForm : Form
         ArayuzuOlustur();
         Load += async (_, _) =>
         {
-            AnimasyonYardimcisi.FormOpaklikGirisi(this, 180);
-            await KategorileriYukleAsync();
+            try
+            {
+                AnimasyonYardimcisi.FormOpaklikGirisi(this, 180);
+                await KategorileriYukleAsync();
+            }
+            catch (Exception ex)
+            {
+                Program.HataKaydet(ex);
+                ToastBildirim.Goster(
+                    this,
+                    "Form Yüklenemedi",
+                    "Form açılırken beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+                    basarili: false);
+            }
         };
     }
 
@@ -136,7 +148,7 @@ public sealed class IlanDuzenleForm : Form
         EtiketEkle(kart, "İlan Başlığı *", 24, 160);
         KutuBicimlendir(_txtBaslik, 24, 182, 568);
 
-        // Fiyat / Butce
+        // Fiyat (yalnizca satis ilanlarinda)
         _lblTutarBaslik.Text = "Fiyat (₺) *";
         _lblTutarBaslik.Font = TemaRenkleri.AltBaslikFont(9f);
         _lblTutarBaslik.ForeColor = TemaRenkleri.MetinKoyu;
@@ -209,8 +221,15 @@ public sealed class IlanDuzenleForm : Form
             _txtTutar.Text = _duzenlenecekIlan.GosterilenTutar.ToString("0.##");
             _cmbIlanDurumu.SelectedItem = _duzenlenecekIlan.IlanDurumu;
             _secilenFotoYolu = _duzenlenecekIlan.KapakFotoYolu;
-            if (!string.IsNullOrWhiteSpace(_secilenFotoYolu) && File.Exists(_secilenFotoYolu))
-                _picOnizleme.Image = Image.FromFile(_secilenFotoYolu);
+            if (!string.IsNullOrWhiteSpace(_secilenFotoYolu))
+            {
+                var mevcutFoto = GorselYukleyici.Yukle(_secilenFotoYolu, out _);
+                if (mevcutFoto is not null)
+                {
+                    _picOnizleme.Image?.Dispose();
+                    _picOnizleme.Image = mevcutFoto;
+                }
+            }
         }
         IlanTuruDegisti();
     }
@@ -242,13 +261,33 @@ public sealed class IlanDuzenleForm : Form
     {
         bool satis = _rbSatis.Checked;
         _lblTutarBaslik.Text = satis ? "Satış Fiyatı (₺) *" : "Maksimum Bütçe (₺) *";
+        _lblTutarBaslik.Visible = true;
+        _txtTutar.Visible = true;
         _lblUrunDurumu.Visible = satis;
         _cmbUrunDurumu.Visible = satis;
     }
 
     private async Task KategorileriYukleAsync()
     {
-        var kategoriler = await _kategoriServisi.AktifKategorileriGetirAsync();
+        if (_kategoriServisi is null)
+            return;
+
+        IReadOnlyList<Kategori> kategoriler;
+        try
+        {
+            kategoriler = await _kategoriServisi.AktifKategorileriGetirAsync();
+        }
+        catch (Exception ex)
+        {
+            Program.HataKaydet(ex);
+            ToastBildirim.Goster(
+                this,
+                "Kategoriler Yüklenemedi",
+                "Kategori listesi alınamadı. Bağlantıyı kontrol edip formu yeniden açın.",
+                basarili: false);
+            return;
+        }
+
         _cmbKategori.Items.Clear();
         foreach (var k in kategoriler)
         {
@@ -284,14 +323,25 @@ public sealed class IlanDuzenleForm : Form
         using var dlg = new OpenFileDialog
         {
             Title = "Ürün Fotoğrafı Seç",
-            Filter = "Resim Dosyaları|*.png;*.jpg;*.jpeg;*.webp"
+            Filter = $"Resim Dosyaları|{GorselYukleyici.DesteklenenUzantilar}|Tüm Dosyalar|*.*"
         };
-        if (dlg.ShowDialog(this) == DialogResult.OK)
+        if (dlg.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        var yeniFoto = GorselYukleyici.Yukle(dlg.FileName, out string? hata);
+        if (yeniFoto is null)
         {
-            _secilenFotoYolu = dlg.FileName;
-            _picOnizleme.Image?.Dispose();
-            _picOnizleme.Image = Image.FromFile(_secilenFotoYolu);
+            ToastBildirim.Goster(
+                this,
+                "Fotoğraf Seçilemedi",
+                hata ?? "Bu fotoğraf açılamadı. Lütfen JPG veya PNG formatında bir görsel seçin.",
+                basarili: false);
+            return;
         }
+
+        _secilenFotoYolu = dlg.FileName;
+        _picOnizleme.Image?.Dispose();
+        _picOnizleme.Image = yeniFoto;
     }
 
     private async Task KaydetAsync()
@@ -302,7 +352,12 @@ public sealed class IlanDuzenleForm : Form
             return;
         }
 
-        if (!decimal.TryParse(_txtTutar.Text.Replace(',', '.'), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal tutar) || tutar <= 0)
+        bool satis = _rbSatis.Checked;
+
+        if (!decimal.TryParse(_txtTutar.Text.Replace(',', '.'),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out decimal tutar) || tutar <= 0)
         {
             ToastBildirim.Goster(this, "Geçersiz Tutar", "Lütfen 0'dan büyük geçerli bir tutar giriniz.", basarili: false);
             return;
@@ -310,7 +365,6 @@ public sealed class IlanDuzenleForm : Form
 
         int kategoriId = int.Parse(katSecenek.Deger);
         string? urunDurumu = (_cmbUrunDurumu.SelectedItem as Secenek)?.Deger;
-        bool satis = _rbSatis.Checked;
 
         _btnKaydet.Enabled = false;
         try

@@ -141,6 +141,10 @@ BEGIN
         Durum            NVARCHAR(20)      NOT NULL CONSTRAINT DF_Teklifler_Durum DEFAULT N'Beklemede',
         OlusturmaTarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_Teklifler_OlusturmaTarihi DEFAULT SYSDATETIME(),
         YanitTarihi      DATETIME2(0)      NULL,
+        SonTeklifVerenId INT               NULL,
+        TeslimNoktasi    NVARCHAR(150)     NULL,
+        KarsiTeklifSayisi INT              NOT NULL CONSTRAINT DF_Teklifler_KarsiTeklifSayisi DEFAULT 0,
+        OlusturulanSiparisId INT           NULL,
 
         CONSTRAINT PK_Teklifler PRIMARY KEY CLUSTERED (TeklifId),
         CONSTRAINT FK_Teklifler_Ilanlar       FOREIGN KEY (IlanId)        REFERENCES dbo.Ilanlar (IlanId),
@@ -166,6 +170,11 @@ BEGIN
         Durum            NVARCHAR(20)      NOT NULL CONSTRAINT DF_Siparisler_Durum DEFAULT N'Beklemede',
         OlusturmaTarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_Siparisler_OlusturmaTarihi DEFAULT SYSDATETIME(),
         TamamlanmaTarihi DATETIME2(0)      NULL,
+        AliciOnayladiMi  BIT               NOT NULL CONSTRAINT DF_Siparisler_AliciOnayladiMi DEFAULT (0),
+        SaticiOnayladiMi BIT               NOT NULL CONSTRAINT DF_Siparisler_SaticiOnayladiMi DEFAULT (0),
+        AliciOnayTarihi  DATETIME2(0)      NULL,
+        SaticiOnayTarihi DATETIME2(0)      NULL,
+        OtomatikOnaylandiMi BIT            NOT NULL CONSTRAINT DF_Siparisler_OtomatikOnaylandiMi DEFAULT (0),
 
         CONSTRAINT PK_Siparisler PRIMARY KEY CLUSTERED (SiparisId),
         CONSTRAINT FK_Siparisler_Ilanlar FOREIGN KEY (IlanId)   REFERENCES dbo.Ilanlar (IlanId),

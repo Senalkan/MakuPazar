@@ -94,7 +94,7 @@ public sealed class KullaniciServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<Kullanici>.Hata(ex.Message);
+            return IslemSonucu<Kullanici>.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 
@@ -161,7 +161,7 @@ public sealed class KullaniciServisi
         }
         catch (SqlException ex)
         {
-            return IslemSonucu<Kullanici>.Hata(ex.Message);
+            return IslemSonucu<Kullanici>.Hata(HataGunlugu.VeritabaniMesaji(ex));
         }
     }
 

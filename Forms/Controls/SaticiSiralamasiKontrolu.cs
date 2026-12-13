@@ -15,6 +15,13 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
 
     private readonly DataGridView _dgv = new();
     private readonly ModernButon _btnProfilAc = new();
+    private readonly NeonBosDurum _bosDurum = new()
+    {
+        Simge = BosDurumSimgesi.Kupa,
+        Baslik = "Henüz sıralama oluşmadı",
+        AltBaslik = "Tamamlanan satışlar arttıkça en başarılı satıcılar burada listelenir.",
+        Dock = DockStyle.Fill
+    };
     private IReadOnlyList<SaticiSiralamasiOgesi> _liste = Array.Empty<SaticiSiralamasiOgesi>();
 
     public SaticiSiralamasiKontrolu(
@@ -50,7 +57,13 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
         _btnProfilAc.Click += (_, _) => ProfilAc();
         altBar.Controls.Add(_btnProfilAc);
 
-        Controls.Add(_dgv);
+        var listeAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.ArkaPlan };
+        listeAlani.Controls.Add(_dgv);
+        listeAlani.Controls.Add(_bosDurum);
+        _bosDurum.BringToFront();
+        _bosDurum.Visible = false;
+
+        Controls.Add(listeAlani);
         Controls.Add(altBar);
         Controls.Add(lblBaslik);
     }
@@ -58,14 +71,15 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
     public async Task YenileAsync()
     {
         _liste = await _raporServisi.EnCokSatanOgrencileriGetirAsync();
+        _bosDurum.Visible = _liste.Count == 0;
         _dgv.DataSource = _liste.Select((s, i) => new
         {
             Sıra = i + 1,
             Öğrenci = s.AdSoyad,
             Bölüm = s.Bolum,
-            TamamlananSatış = s.ToplamSatisSayisi,
-            ToplamHacim = $"{s.ToplamSatisCirosu:N2} ₺",
-            OrtalamaPuan = s.DegerlendirmeSayisi > 0 ? $"{s.OrtalamaPuan:0.0} / 5 ({s.DegerlendirmeSayisi})" : "Henüz yok"
+            Satış = s.ToplamSatisSayisi,
+            Hacim = $"{s.ToplamSatisCirosu:N2} ₺",
+            Puan = s.DegerlendirmeSayisi > 0 ? $"{s.OrtalamaPuan:0.0} / 5 ({s.DegerlendirmeSayisi})" : "Henüz yok"
         }).ToList();
     }
 

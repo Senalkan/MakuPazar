@@ -49,6 +49,23 @@ public sealed class SiparisVeMesajDeposu
         }, iptal);
     }
 
+    public async Task<string> SiparisOnaylaAsync(int siparisId, int kullaniciId, CancellationToken iptal = default)
+    {
+        return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
+        {
+            await using var komut = VeritabaniBaglantisi.ProsedurKomutuOlustur(
+                baglanti, "dbo.sp_SiparisOnayla", islem);
+
+            komut.Parameters.Add("@SiparisId", SqlDbType.Int).Value = siparisId;
+            komut.Parameters.Add("@KullaniciId", SqlDbType.Int).Value = kullaniciId;
+            var sonuc = new SqlParameter("@Sonuc", SqlDbType.NVarChar, 300) { Direction = ParameterDirection.Output };
+            komut.Parameters.Add(sonuc);
+
+            await komut.ExecuteNonQueryAsync(iptal);
+            return sonuc.Value as string ?? string.Empty;
+        }, iptal);
+    }
+
     public async Task<IReadOnlyList<Siparis>> KullaniciSiparisleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Siparis>();
@@ -73,7 +90,13 @@ public sealed class SiparisVeMesajDeposu
                 Durum = r.GetString(r.GetOrdinal("Durum")),
                 OlusturmaTarihi = r.GetDateTime(r.GetOrdinal("OlusturmaTarihi")),
                 TamamlanmaTarihi = r.IsDBNull(r.GetOrdinal("TamamlanmaTarihi")) ? null : r.GetDateTime(r.GetOrdinal("TamamlanmaTarihi")),
-                DegerlendirildiMi = r.GetBoolean(r.GetOrdinal("DegerlendirildiMi"))
+                DegerlendirildiMi = r.GetBoolean(r.GetOrdinal("DegerlendirildiMi")),
+                AliciOnayladiMi = r.GetBoolean(r.GetOrdinal("AliciOnayladiMi")),
+                SaticiOnayladiMi = r.GetBoolean(r.GetOrdinal("SaticiOnayladiMi")),
+                OtomatikOnaylandiMi = r.GetBoolean(r.GetOrdinal("OtomatikOnaylandiMi")),
+                AliciOnayTarihi = r.IsDBNull(r.GetOrdinal("AliciOnayTarihi")) ? null : r.GetDateTime(r.GetOrdinal("AliciOnayTarihi")),
+                SaticiOnayTarihi = r.IsDBNull(r.GetOrdinal("SaticiOnayTarihi")) ? null : r.GetDateTime(r.GetOrdinal("SaticiOnayTarihi")),
+                OnaySonTarihi = r.IsDBNull(r.GetOrdinal("OnaySonTarihi")) ? null : r.GetDateTime(r.GetOrdinal("OnaySonTarihi"))
             });
         }
         return liste;

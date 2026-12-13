@@ -111,6 +111,42 @@ public static class AnimasyonYardimcisi
     }
 
     /// <summary>
+    /// Bir etiketteki sayiyi yumusak bicimde hedef degere sayar (istatistik kartlari icin).
+    /// </summary>
+    public static void SayiGecisi(Label etiket, double hedef, Func<double, string> bicim, int sureMs = 700)
+    {
+        OncekiAnimasyonuDurdur(etiket);
+
+        double baslangic = 0;
+        var baslangicZamani = Environment.TickCount64;
+        var timer = new Timer { Interval = 15 };
+        AktifAnimasyonlar[etiket] = timer;
+
+        timer.Tick += (_, _) =>
+        {
+            if (etiket.IsDisposed)
+            {
+                OncekiAnimasyonuDurdur(etiket);
+                return;
+            }
+
+            double gecen = Environment.TickCount64 - baslangicZamani;
+            double oran = Math.Min(1.0, gecen / sureMs);
+            double e = KubikYumusakCikis(oran);
+
+            etiket.Text = bicim(baslangic + (hedef - baslangic) * e);
+
+            if (oran >= 1.0)
+            {
+                etiket.Text = bicim(hedef);
+                OncekiAnimasyonuDurdur(etiket);
+            }
+        };
+
+        timer.Start();
+    }
+
+    /// <summary>
     /// Bir formu acilista yumusak opaklik gecisiyle gorunur yapar.
     /// </summary>
     public static void FormOpaklikGirisi(Form form, int sureMs = 200)

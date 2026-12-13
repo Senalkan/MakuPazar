@@ -61,13 +61,155 @@ BEGIN
     (
         @SaticiId,
         N'Yeni Satın Alma Talebi',
-        N'"' + @IlanBaslik + N'" ilanınız için yeni bir elden teslim sipariş talebi oluşturuldu.',
+        N'"' + @IlanBaslik + N'" ilanınız için yeni bir elden teslim sipariş talebi oluşturuldu. Satışın geçerli olması için alıcı ile karşılıklı onay gerekir. 15 gün içinde onaylamazsanız sipariş otomatik onaylanacaktır.',
+        N'Siparis'
+    ),
+    (
+        @AliciId,
+        N'Sipariş Talebiniz Oluşturuldu',
+        N'"' + @IlanBaslik + N'" için sipariş talebiniz oluşturuldu. Satışın geçerli olması için satıcı ile karşılıklı onay vermelisiniz.',
         N'Siparis'
     );
 END
 GO
 
--- 2. Siparis Durumu Guncelle (UPDATE -> Tamamlandi oldugunda trg_SiparisTamamlandi_IlanSatildiYap tetiklenir)
+-- 2. Siparis Onayla (Alici ve satici karsilikli onaylar; ikisi de onaylayinca durum Onaylandi olur)
+CREATE OR ALTER PROCEDURE dbo.sp_SiparisOnayla
+    @SiparisId   INT,
+    @KullaniciId INT,
+    @Sonuc       NVARCHAR(300) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE
+        @AliciId    INT,
+        @SaticiId   INT,
+        @Durum      NVARCHAR(20),
+        @AliciOnay  BIT,
+        @SaticiOnay BIT,
+        @IlanBaslik NVARCHAR(150);
+
+    SELECT
+        @AliciId    = s.AliciId,
+        @SaticiId   = s.SaticiId,
+        @Durum      = s.Durum,
+        @AliciOnay  = s.AliciOnayladiMi,
+        @SaticiOnay = s.SaticiOnayladiMi,
+        @IlanBaslik = i.Baslik
+    FROM dbo.Siparisler s
+    INNER JOIN dbo.Ilanlar i ON i.IlanId = s.IlanId
+    WHERE s.SiparisId = @SiparisId;
+
+    IF @AliciId IS NULL
+    BEGIN
+        SET @Sonuc = N'Sipariş bulunamadı.';
+        RETURN;
+    END
+
+    IF @Durum = N'IptalEdildi'
+    BEGIN
+        SET @Sonuc = N'İptal edilmiş sipariş onaylanamaz.';
+        RETURN;
+    END
+
+    IF @Durum = N'Tamamlandi'
+    BEGIN
+        SET @Sonuc = N'Tamamlanmış sipariş yeniden onaylanamaz.';
+        RETURN;
+    END
+
+    IF @KullaniciId NOT IN (@AliciId, @SaticiId)
+    BEGIN
+        SET @Sonuc = N'Bu siparişi onaylama yetkiniz yok.';
+        RETURN;
+    END
+
+    IF @KullaniciId = @AliciId
+    BEGIN
+        IF @AliciOnay = 1
+        BEGIN
+            SET @Sonuc = N'Alıcı onayınız zaten kayıtlı. Satıcının onayı bekleniyor.';
+            RETURN;
+        END
+
+        UPDATE dbo.Siparisler
+        SET AliciOnayladiMi = 1,
+            AliciOnayTarihi = SYSDATETIME()
+        WHERE SiparisId = @SiparisId;
+
+        SET @AliciOnay = 1;
+    END
+    ELSE
+    BEGIN
+        IF @SaticiOnay = 1
+        BEGIN
+            SET @Sonuc = N'Satıcı onayınız zaten kayıtlı. Alıcının onayı bekleniyor.';
+            RETURN;
+        END
+
+        UPDATE dbo.Siparisler
+        SET SaticiOnayladiMi = 1,
+            SaticiOnayTarihi = SYSDATETIME(),
+            OtomatikOnaylandiMi = 0
+        WHERE SiparisId = @SiparisId;
+
+        SET @SaticiOnay = 1;
+    END
+
+    IF @AliciOnay = 1 AND @SaticiOnay = 1
+    BEGIN
+        UPDATE dbo.Siparisler
+        SET Durum = N'Onaylandi'
+        WHERE SiparisId = @SiparisId;
+
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        VALUES
+        (
+            @AliciId,
+            N'Sipariş Karşılıklı Onaylandı',
+            N'"' + @IlanBaslik + N'" siparişi alıcı ve satıcı tarafından onaylandı. Teslim aldıktan sonra satıcıyı puanlayabilirsiniz.',
+            N'Siparis'
+        ),
+        (
+            @SaticiId,
+            N'Sipariş Karşılıklı Onaylandı',
+            N'"' + @IlanBaslik + N'" siparişi alıcı ve satıcı tarafından onaylandı. Teslim sonrası alıcı sizi puanlayabilir.',
+            N'Siparis'
+        );
+
+        SET @Sonuc = N'Sipariş karşılıklı onaylandı. Teslim sonrası alıcı satıcıyı puanlayabilir.';
+    END
+    ELSE IF @KullaniciId = @AliciId
+    BEGIN
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        VALUES
+        (
+            @SaticiId,
+            N'Alıcı Siparişi Onayladı',
+            N'"' + @IlanBaslik + N'" siparişinde alıcı onay verdi. 15 gün içinde onaylamazsanız sipariş otomatik onaylanacaktır.',
+            N'Siparis'
+        );
+
+        SET @Sonuc = N'Onayınız kaydedildi. Satıcının onayı bekleniyor.';
+    END
+    ELSE
+    BEGIN
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        VALUES
+        (
+            @AliciId,
+            N'Satıcı Siparişi Onayladı',
+            N'"' + @IlanBaslik + N'" siparişinde satıcı onay verdi. Siz de onayladığınızda satış kesinleşir.',
+            N'Siparis'
+        );
+
+        SET @Sonuc = N'Onayınız kaydedildi. Alıcının onayı bekleniyor.';
+    END
+END
+GO
+
+-- 3. Siparis Durumu Guncelle (Iptal / Teslim Al; onay icin sp_SiparisOnayla kullanilir)
 CREATE OR ALTER PROCEDURE dbo.sp_SiparisDurumGuncelle
     @SiparisId    INT,
     @IslemYapanId INT,
@@ -82,8 +224,21 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @AliciId INT, @SaticiId INT;
-    SELECT @AliciId = AliciId, @SaticiId = SaticiId
+    DECLARE
+        @AliciId    INT,
+        @SaticiId   INT,
+        @Durum      NVARCHAR(20),
+        @AliciOnay  BIT,
+        @SaticiOnay BIT,
+        @IlanId     INT;
+
+    SELECT
+        @AliciId    = AliciId,
+        @SaticiId   = SaticiId,
+        @Durum      = Durum,
+        @AliciOnay  = AliciOnayladiMi,
+        @SaticiOnay = SaticiOnayladiMi,
+        @IlanId     = IlanId
     FROM dbo.Siparisler
     WHERE SiparisId = @SiparisId;
 
@@ -99,9 +254,27 @@ BEGIN
         RETURN;
     END
 
-    IF @YeniDurum IN (N'Onaylandi', N'Tamamlandi') AND @IslemYapanId <> @SaticiId
+    IF @Durum = N'Tamamlandi' AND @YeniDurum <> N'Tamamlandi'
     BEGIN
-        RAISERROR(N'Siparişi onaylama veya tamamlama işlemini satıcı yapmalıdır.', 16, 1);
+        RAISERROR(N'Tamamlanmış siparişin durumu değiştirilemez.', 16, 1);
+        RETURN;
+    END
+
+    IF @YeniDurum = N'Onaylandi' AND (@AliciOnay = 0 OR @SaticiOnay = 0)
+    BEGIN
+        RAISERROR(N'Satışın onaylanması için alıcı ve satıcı karşılıklı onay vermelidir.', 16, 1);
+        RETURN;
+    END
+
+    IF @YeniDurum = N'Tamamlandi' AND @Durum <> N'Onaylandi'
+    BEGIN
+        RAISERROR(N'Teslim alınmadan önce alıcı ve satıcı siparişi karşılıklı onaylamalıdır.', 16, 1);
+        RETURN;
+    END
+
+    IF @YeniDurum = N'IptalEdildi' AND @Durum = N'IptalEdildi'
+    BEGIN
+        RAISERROR(N'Bu sipariş zaten iptal edilmiş.', 16, 1);
         RETURN;
     END
 
@@ -110,15 +283,75 @@ BEGIN
         Durum            = @YeniDurum,
         TamamlanmaTarihi = CASE WHEN @YeniDurum = N'Tamamlandi' THEN SYSDATETIME() ELSE TamamlanmaTarihi END
     WHERE SiparisId = @SiparisId;
+
+    IF @YeniDurum = N'IptalEdildi'
+    BEGIN
+        DECLARE @KarsiTarafId INT = CASE WHEN @IslemYapanId = @AliciId THEN @SaticiId ELSE @AliciId END;
+        DECLARE @IlanBaslik NVARCHAR(150);
+        SELECT @IlanBaslik = Baslik FROM dbo.Ilanlar WHERE IlanId = @IlanId;
+
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        VALUES
+        (
+            @KarsiTarafId,
+            N'Sipariş İptal Edildi',
+            N'"' + COALESCE(@IlanBaslik, N'Sipariş') + N'" siparişi karşı taraf tarafından iptal edildi.',
+            N'Siparis'
+        );
+    END
 END
 GO
 
--- 3. Kullanici Siparislerini Listele (SELECT)
+-- 4. Kullanici Siparislerini Listele (SELECT + 15 gunluk otomatik onay)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciSiparisleriniGetir
     @KullaniciId INT
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    -- Alıcı onayladıktan sonra satıcı 15 gün içinde onaylamadıysa siparişi otomatik onayla.
+    DECLARE @Otomatik TABLE
+    (
+        SiparisId INT,
+        AliciId   INT,
+        SaticiId  INT,
+        IlanId    INT
+    );
+
+    UPDATE s
+    SET SaticiOnayladiMi  = 1,
+        SaticiOnayTarihi  = SYSDATETIME(),
+        OtomatikOnaylandiMi = 1,
+        Durum             = N'Onaylandi'
+    OUTPUT inserted.SiparisId, inserted.AliciId, inserted.SaticiId, inserted.IlanId
+        INTO @Otomatik (SiparisId, AliciId, SaticiId, IlanId)
+    FROM dbo.Siparisler s
+    WHERE s.AliciOnayladiMi = 1
+      AND s.SaticiOnayladiMi = 0
+      AND s.Durum = N'Beklemede'
+      AND DATEADD(DAY, 15, COALESCE(s.AliciOnayTarihi, s.OlusturmaTarihi)) <= SYSDATETIME()
+      AND (s.AliciId = @KullaniciId OR s.SaticiId = @KullaniciId);
+
+    IF EXISTS (SELECT 1 FROM @Otomatik)
+    BEGIN
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        SELECT
+            o.SaticiId,
+            N'Sipariş Otomatik Onaylandı',
+            N'"' + i.Baslik + N'" siparişinde 15 gün içinde onay vermediğiniz için sipariş otomatik onaylandı.',
+            N'Siparis'
+        FROM @Otomatik o
+        INNER JOIN dbo.Ilanlar i ON i.IlanId = o.IlanId;
+
+        INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
+        SELECT
+            o.AliciId,
+            N'Sipariş Otomatik Onaylandı',
+            N'"' + i.Baslik + N'" siparişinde satıcı 15 gün içinde onay vermediği için sipariş otomatik onaylandı.',
+            N'Siparis'
+        FROM @Otomatik o
+        INNER JOIN dbo.Ilanlar i ON i.IlanId = o.IlanId;
+    END
 
     SELECT
         s.SiparisId,
@@ -133,7 +366,13 @@ BEGIN
         s.Durum,
         s.OlusturmaTarihi,
         s.TamamlanmaTarihi,
-        CAST(CASE WHEN d.DegerlendirmeId IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS DegerlendirildiMi
+        CAST(CASE WHEN d.DegerlendirmeId IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS DegerlendirildiMi,
+        s.AliciOnayladiMi,
+        s.SaticiOnayladiMi,
+        s.OtomatikOnaylandiMi,
+        s.AliciOnayTarihi,
+        s.SaticiOnayTarihi,
+        DATEADD(DAY, 15, COALESCE(s.AliciOnayTarihi, s.OlusturmaTarihi)) AS OnaySonTarihi
     FROM dbo.Siparisler s
     INNER JOIN dbo.Ilanlar i           ON i.IlanId = s.IlanId
     INNER JOIN dbo.Kullanicilar alici  ON alici.KullaniciId = s.AliciId
@@ -319,7 +558,7 @@ BEGIN
 END
 GO
 
--- 9. Kullanici Degerlendirmesi Ekle (INSERT)
+-- 9. Kullanici Degerlendirmesi Ekle (Sadece alici saticiyi puanlar)
 CREATE OR ALTER PROCEDURE dbo.sp_DegerlendirmeEkle
     @SiparisId       INT,
     @DegerlendirenId INT,
@@ -346,16 +585,32 @@ BEGIN
         RETURN;
     END
 
-    IF @DegerlendirenId NOT IN (@AliciId, @SaticiId)
+    IF @DegerlendirenId <> @AliciId
     BEGIN
-        RAISERROR(N'Bu siparişi değerlendirme yetkiniz yok.', 16, 1);
+        RAISERROR(N'Yalnızca satın alan kişi satıcıyı puanlayabilir.', 16, 1);
         RETURN;
     END
 
-    DECLARE @HedefId INT = CASE WHEN @DegerlendirenId = @AliciId THEN @SaticiId ELSE @AliciId END;
+    IF @Puan NOT BETWEEN 1 AND 5
+    BEGIN
+        RAISERROR(N'Puan 1 ile 5 yıldız arasında olmalıdır.', 16, 1);
+        RETURN;
+    END
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.Degerlendirmeler
+        WHERE SiparisId = @SiparisId
+          AND DegerlendirenId = @DegerlendirenId
+    )
+    BEGIN
+        RAISERROR(N'Bu sipariş için zaten değerlendirme yaptınız.', 16, 1);
+        RETURN;
+    END
 
     INSERT INTO dbo.Degerlendirmeler (SiparisId, DegerlendirenId, DegerlendirilenId, Puan, Yorum)
-    VALUES (@SiparisId, @DegerlendirenId, @HedefId, @Puan, NULLIF(LTRIM(RTRIM(@Yorum)), N''));
+    VALUES (@SiparisId, @DegerlendirenId, @SaticiId, @Puan, NULLIF(LTRIM(RTRIM(@Yorum)), N''));
 END
 GO
 

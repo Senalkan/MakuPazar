@@ -14,6 +14,10 @@ public sealed class YoneticiPaneliKontrolu : UserControl
     private readonly OturumBaglami _oturum;
 
     private readonly Label _lblOzet = new();
+    private readonly Label _lblKullaniciSayisi = new();
+    private readonly Label _lblAktifIlanSayisi = new();
+    private readonly Label _lblSiparisSayisi = new();
+    private readonly Label _lblIslemHacmi = new();
     private readonly DataGridView _dgvKategoriler = new();
     private readonly DataGridView _dgvIlanlar = new();
     private readonly ModernButon _btnIlanKaldir = new();
@@ -40,71 +44,153 @@ public sealed class YoneticiPaneliKontrolu : UserControl
 
     private void ArayuzuOlustur()
     {
-        var ozetKart = new YuvarlakKartPanel
+        // Üst özet alanı
+        var ozetAlani = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 82,
-            KartRengi = TemaRenkleri.KartArkaPlan,
-            KenarlikRengi = TemaRenkleri.Kenarlik
+            Height = 128,
+            BackColor = TemaRenkleri.ArkaPlan
         };
-        _lblOzet.Font = TemaRenkleri.AltBaslikFont(10f);
-        _lblOzet.ForeColor = TemaRenkleri.MetinKoyu;
-        _lblOzet.Location = new Point(20, 26);
-        _lblOzet.AutoSize = true;
-        ozetKart.Controls.Add(_lblOzet);
 
-        var sekmeler = new TabControl { Dock = DockStyle.Fill, Font = TemaRenkleri.AltBaslikFont(9.5f) };
-        KoyuSekmeStili.Uygula(sekmeler);
-        var tabKat = new TabPage("Kategori İstatistikleri") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
-        var tabMod = new TabPage("İlan Moderasyonu") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
+        var istatistikGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 1,
+            BackColor = Color.Transparent
+        };
 
+        for (int i = 0; i < 4; i++)
+        {
+            istatistikGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+        }
+
+        istatistikGrid.Controls.Add(IstatistikKarti("Toplam Kullanıcı", _lblKullaniciSayisi, NeonCizim.Camgobegi), 0, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("Aktif İlan", _lblAktifIlanSayisi, NeonCizim.Mor), 1, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("Tamamlanan Sipariş", _lblSiparisSayisi, TemaRenkleri.Basari), 2, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("İşlem Hacmi", _lblIslemHacmi, NeonCizim.Pembe), 3, 0);
+
+        _lblOzet.Font = TemaRenkleri.GovdeFont(9f);
+        _lblOzet.ForeColor = TemaRenkleri.MetinSoluk;
+        _lblOzet.Dock = DockStyle.Bottom;
+        _lblOzet.Height = 28;
+        _lblOzet.TextAlign = ContentAlignment.MiddleLeft;
+        _lblOzet.Padding = new Padding(6, 0, 0, 0);
+
+        ozetAlani.Controls.Add(istatistikGrid);
+        ozetAlani.Controls.Add(_lblOzet);
+
+        // Sekmeler
+        var sekmeler = new SekmeKontrolu { Dock = DockStyle.Fill };
+        var tabKat = sekmeler.SekmeEkle("Kategori İstatistikleri");
+        var tabMod = sekmeler.SekmeEkle("İlan Moderasyonu");
+        tabKat.Padding = new Padding(2);
+        tabMod.Padding = new Padding(2);
+
+        // --- KATEGORİLER TABI ---
         TabloStili.Uygula(_dgvKategoriler);
         _dgvKategoriler.Dock = DockStyle.Fill;
 
-        var katBar = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(0, 10, 0, 0) };
+        var katBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 54,
+            BackColor = TemaRenkleri.ArkaPlan,
+            Padding = new Padding(0, 10, 0, 0),
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
         _txtYeniKategori.PlaceholderText = "Yeni kategori adı...";
         _txtYeniKategori.BackColor = TemaRenkleri.GirdiArkaPlan;
         _txtYeniKategori.ForeColor = TemaRenkleri.MetinKoyu;
         _txtYeniKategori.BorderStyle = BorderStyle.FixedSingle;
         _txtYeniKategori.Font = TemaRenkleri.GovdeFont(10f);
-        _txtYeniKategori.Location = new Point(0, 12);
         _txtYeniKategori.Size = new Size(280, 32);
 
         _btnKategoriEkle.Text = "+ Kategori Ekle";
         _btnKategoriEkle.Size = new Size(150, 36);
-        _btnKategoriEkle.Location = new Point(292, 10);
         _btnKategoriEkle.Click += async (_, _) => await KategoriEkleAsync();
-        katBar.Controls.AddRange(new Control[] { _txtYeniKategori, _btnKategoriEkle });
+
+        katBar.Controls.Add(_txtYeniKategori);
+        katBar.Controls.Add(_btnKategoriEkle);
 
         tabKat.Controls.Add(_dgvKategoriler);
         tabKat.Controls.Add(katBar);
 
+        // --- İLAN MODERASYONU TABI ---
         TabloStili.Uygula(_dgvIlanlar);
         _dgvIlanlar.Dock = DockStyle.Fill;
-        var modBar = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(0, 10, 0, 0) };
+
+        var modBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 54,
+            BackColor = TemaRenkleri.ArkaPlan,
+            Padding = new Padding(0, 10, 0, 0),
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
         _btnIlanKaldir.Text = "🗑️ Seçili İlanı Kaldır";
         _btnIlanKaldir.Size = new Size(190, 36);
-        _btnIlanKaldir.Location = new Point(0, 10);
         _btnIlanKaldir.NormalRenk = TemaRenkleri.Hata;
         _btnIlanKaldir.Click += async (_, _) => await IlanKaldirAsync();
+
         modBar.Controls.Add(_btnIlanKaldir);
 
         tabMod.Controls.Add(_dgvIlanlar);
         tabMod.Controls.Add(modBar);
 
-        sekmeler.TabPages.AddRange(new[] { tabKat, tabMod });
-
         Controls.Add(sekmeler);
-        Controls.Add(ozetKart);
+        Controls.Add(ozetAlani);
+    }
+
+    private static YuvarlakKartPanel IstatistikKarti(string baslik, Label deger, Color vurgu)
+    {
+        var kart = new YuvarlakKartPanel
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 10, 0),
+            Padding = new Padding(16),
+            KartRengi = TemaRenkleri.KartArkaPlan,
+            KenarlikRengi = TemaRenkleri.Kenarlik
+        };
+
+        deger.Text = "0";
+        deger.Font = TemaRenkleri.BaslikFont(19f);
+        deger.ForeColor = vurgu;
+        deger.BackColor = Color.Transparent;
+        deger.Location = new Point(20, 16);
+        deger.AutoSize = true;
+
+        var etiket = new Label
+        {
+            Text = baslik,
+            Font = TemaRenkleri.KucukFont(8.75f),
+            ForeColor = TemaRenkleri.MetinSoluk,
+            BackColor = Color.Transparent,
+            Location = new Point(22, 58),
+            AutoSize = true
+        };
+
+        kart.Controls.Add(deger);
+        kart.Controls.Add(etiket);
+        return kart;
     }
 
     public async Task YenileAsync()
     {
         var genel = await _raporServisi.GenelIstatistikleriGetirAsync();
+
+        AnimasyonYardimcisi.SayiGecisi(_lblKullaniciSayisi, genel.ToplamKullanici, v => v.ToString("N0"));
+        AnimasyonYardimcisi.SayiGecisi(_lblAktifIlanSayisi, genel.AktifIlanSayisi, v => v.ToString("N0"));
+        AnimasyonYardimcisi.SayiGecisi(_lblSiparisSayisi, genel.TamamlananSiparisSayisi, v => v.ToString("N0"));
+        AnimasyonYardimcisi.SayiGecisi(_lblIslemHacmi, (double)genel.ToplamIslemHacmi, v => $"{v:N0} ₺");
+
         _lblOzet.Text =
-            $"Kullanıcı: {genel.ToplamKullanici}   |   Aktif İlan: {genel.AktifIlanSayisi}   |   " +
-            $"Satılan: {genel.SatilanIlanSayisi}   |   Tamamlanan Sipariş: {genel.TamamlananSiparisSayisi} ({genel.ToplamIslemHacmi:N0} ₺)   |   " +
-            $"Ort. Fiyat: {genel.OrtalamaSatisFiyati:N0} ₺ (Min: {genel.EnDusukSatisFiyati:N0} ₺ / Max: {genel.EnYuksekSatisFiyati:N0} ₺)";
+            $"Satılan ilan: {genel.SatilanIlanSayisi}   |   Ort. fiyat: {genel.OrtalamaSatisFiyati:N0} ₺   |   " +
+            $"En düşük: {genel.EnDusukSatisFiyati:N0} ₺   |   En yüksek: {genel.EnYuksekSatisFiyati:N0} ₺";
 
         var katStats = await _raporServisi.KategoriBazliIstatistikleriGetirAsync();
         _dgvKategoriler.DataSource = katStats.Select(k => new

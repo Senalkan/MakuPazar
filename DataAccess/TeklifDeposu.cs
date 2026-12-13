@@ -25,6 +25,7 @@ public sealed class TeklifDeposu
             komut.Parameters.Add("@SunulanIlanId", SqlDbType.Int).Value = (object?)istek.SunulanIlanId ?? DBNull.Value;
             komut.Parameters.Add("@TeklifTutari", SqlDbType.Decimal).Value = istek.TeklifTutari;
             komut.Parameters.Add("@Aciklama", SqlDbType.NVarChar, 500).Value = (object?)istek.Aciklama ?? DBNull.Value;
+            komut.Parameters.Add("@TeslimNoktasi", SqlDbType.NVarChar, 150).Value = (object?)istek.TeslimNoktasi ?? DBNull.Value;
 
             var cikti = new SqlParameter("@YeniTeklifId", SqlDbType.Int) { Direction = ParameterDirection.Output };
             komut.Parameters.Add(cikti);
@@ -60,15 +61,20 @@ public sealed class TeklifDeposu
                 Aciklama = r.IsDBNull(r.GetOrdinal("Aciklama")) ? null : r.GetString(r.GetOrdinal("Aciklama")),
                 Durum = r.GetString(r.GetOrdinal("Durum")),
                 OlusturmaTarihi = r.GetDateTime(r.GetOrdinal("OlusturmaTarihi")),
-                YanitTarihi = r.IsDBNull(r.GetOrdinal("YanitTarihi")) ? null : r.GetDateTime(r.GetOrdinal("YanitTarihi"))
+                YanitTarihi = r.IsDBNull(r.GetOrdinal("YanitTarihi")) ? null : r.GetDateTime(r.GetOrdinal("YanitTarihi")),
+                SonTeklifVerenId = r.IsDBNull(r.GetOrdinal("SonTeklifVerenId")) ? null : r.GetInt32(r.GetOrdinal("SonTeklifVerenId")),
+                SonTeklifVerenAdSoyad = r.IsDBNull(r.GetOrdinal("SonTeklifVerenAdSoyad")) ? null : r.GetString(r.GetOrdinal("SonTeklifVerenAdSoyad")),
+                TeslimNoktasi = r.IsDBNull(r.GetOrdinal("TeslimNoktasi")) ? null : r.GetString(r.GetOrdinal("TeslimNoktasi")),
+                KarsiTeklifSayisi = r.GetInt32(r.GetOrdinal("KarsiTeklifSayisi")),
+                OlusturulanSiparisId = r.IsDBNull(r.GetOrdinal("OlusturulanSiparisId")) ? null : r.GetInt32(r.GetOrdinal("OlusturulanSiparisId"))
             });
         }
         return liste;
     }
 
-    public async Task YanitlaAsync(int teklifId, int islemYapanId, string yeniDurum, CancellationToken iptal = default)
+    public async Task<string> YanitlaAsync(int teklifId, int islemYapanId, string yeniDurum, CancellationToken iptal = default)
     {
-        await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
+        return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
         {
             await using var komut = VeritabaniBaglantisi.ProsedurKomutuOlustur(
                 baglanti, "dbo.sp_TeklifYanitla", islem);
@@ -77,8 +83,36 @@ public sealed class TeklifDeposu
             komut.Parameters.Add("@IslemYapanId", SqlDbType.Int).Value = islemYapanId;
             komut.Parameters.Add("@YeniDurum", SqlDbType.NVarChar, 20).Value = yeniDurum;
 
+            var mesaj = new SqlParameter("@SonucMesaji", SqlDbType.NVarChar, 300) { Direction = ParameterDirection.Output };
+            komut.Parameters.Add(mesaj);
+
             await komut.ExecuteNonQueryAsync(iptal);
-            return true;
+            return mesaj.Value is string s && s.Length > 0 ? s : "Teklif yanıtlandı.";
+        }, iptal);
+    }
+
+    public async Task<string> KarsiTeklifAsync(
+        int teklifId,
+        int islemYapanId,
+        decimal yeniTutar,
+        string? aciklama,
+        CancellationToken iptal = default)
+    {
+        return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
+        {
+            await using var komut = VeritabaniBaglantisi.ProsedurKomutuOlustur(
+                baglanti, "dbo.sp_TeklifKarsiTeklif", islem);
+
+            komut.Parameters.Add("@TeklifId", SqlDbType.Int).Value = teklifId;
+            komut.Parameters.Add("@IslemYapanId", SqlDbType.Int).Value = islemYapanId;
+            komut.Parameters.Add("@YeniTutar", SqlDbType.Decimal).Value = yeniTutar;
+            komut.Parameters.Add("@Aciklama", SqlDbType.NVarChar, 500).Value = (object?)aciklama ?? DBNull.Value;
+
+            var mesaj = new SqlParameter("@SonucMesaji", SqlDbType.NVarChar, 300) { Direction = ParameterDirection.Output };
+            komut.Parameters.Add(mesaj);
+
+            await komut.ExecuteNonQueryAsync(iptal);
+            return mesaj.Value is string s && s.Length > 0 ? s : "Karşı teklif gönderildi.";
         }, iptal);
     }
 

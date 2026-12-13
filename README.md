@@ -15,13 +15,23 @@ satıcı sıralaması ve yönetici paneli aynı kabuk içinde yer alır.
   ürün durumu, fiyat aralığı ve sıralama filtreleri. İlanlar her açılışta rastgele sıralanır.
 - **Boş Durum:** Hiç ilan yokken ana sayfada "Şu an ilan yok" mesajı gösterilir.
 - **İlan Yönetimi:** Satılık ve ihtiyaç ilanı oluşturma, düzenleme, fotoğraf ekleme,
-  ilan detayı, favorileme ve satıcıya mesaj gönderme.
-- **Mesajlar & Siparişler:** Sohbet geçmişi, okunmamış mesaj sayacı, teklif kabul/red,
-  sipariş durumu ve elden teslim akışı.
+  ilan detayı, favorileme ve satıcıya mesaj gönderme. Satış ilanlarında fiyat,
+  ihtiyaç ilanlarında maksimum bütçe belirtilir.
+- **Mesajlar:** Sohbet geçmişi ve okunmamış mesaj sayacı.
+- **Teklifler:** Satın alma talebi gönderildiğinde ilan fiyatı üzerinden
+  teklif oluşur; satıcı teklifi kabul edebilir, reddedebilir veya farklı bir fiyatla
+  karşı teklif verebilir. Sıra her zaman karşı taraftadır ve kabul edilen teklif
+  anlaşılan tutar üzerinden siparişe dönüşür (ihtiyaç ilanlarında da sipariş oluşur).
+  Teklif ve açıklaması aynı zamanda **Teklifler** listesinde ve **Mesajlar** kutusunda
+  `[Teklif: 300,00 TL] açıklama` biçiminde görünür; taraflar oradan da yazışabilir.
+- **Siparişlerim:** Yalnızca kendi alım-satım işlemleriniz listelenir. Alıcı ve satıcı karşılıklı onayı olmadan satış onaylanmaz;
+  satıcı 15 gün içinde onaylamazsa sistem otomatik onaylar ve satıcıya bilgi verir.
+  Teslimden sonra alıcı satıcıyı 1–5 yıldızla puanlayabilir. Sipariş tamamlandığında
+  satış ilanı "Satıldı", karşılanan ihtiyaç ilanı "Pasif" olur ve aktif listeden kalkar.
 - **Profilim:** Okul kaydından gelen ad soyad, öğrenci numarası, üniversite ve bölüm
   bilgileri **salt okunurdur**; yalnızca profil fotoğrafı değiştirilebilir.
   Aktif ilanlar ve geçmiş ilanlar ayrı sekmelerde listelenir.
-- **Favoriler & Bildirimler:** Favori ilanlar ve okunmamış bildirim merkezi.
+- **Favoriler ve Bildirimler:** Favori ilanlar ve okunmamış bildirim merkezi.
 - **Satıcı Sıralaması:** Tamamlanan siparişlere göre en çok satış yapan öğrenciler.
 - **Yönetim Paneli:** Yalnızca yönetici rolündeki kullanıcılara görünür; uygunsuz ilan
   kaldırma, kategori ekleme ve özet istatistikler.
@@ -69,6 +79,14 @@ Database/StoredProcedures/04_SiparisMesajVeSosyalSP.sql
 Database/StoredProcedures/05_RaporVeYonetimSP.sql
 Database/Triggers/01_MakupazarTriggerlari.sql
 Database/Indexes/01_PerformansIndeksleri.sql
+```
+
+Mevcut bir veritabanını güncellerken, stored procedure'leri yeniden çalıştırmadan
+önce şu geçiş betiklerini sırayla uygulayın:
+
+```
+Database/Scripts/04_SiparisOnayVePuanlama.sql
+Database/Scripts/05_TeklifKarsiTeklif.sql
 ```
 
 SSMS kullanıyorsanız dosyaları doğrudan açıp çalıştırabilirsiniz. `sqlcmd` ile
@@ -121,7 +139,7 @@ dotnet run --project Forms\MakuPazar.WinForms.csproj
 3. Ana sayfadaki arama kutusu ve filtrelerle ilanları bulun.
 4. **＋ İlan Ver** ile satılık veya ihtiyaç ilanı oluşturun.
 5. İlan detayından favoriye ekleyin, satıcıya mesaj gönderin veya teklif iletin.
-6. **Mesajlar & Siparişler** ekranından görüşmeleri ve teslim sürecini yönetin.
+6. **Mesajlar** ve **Siparişlerim** ekranlarından görüşmeleri ve teslim sürecini yönetin.
 7. **Profilim** ekranında aktif ve geçmiş ilanlarınızı görüntüleyin; profil fotoğrafınızı güncelleyin.
 
 ## Testler

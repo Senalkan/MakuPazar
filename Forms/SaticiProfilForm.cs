@@ -76,16 +76,14 @@ public sealed class SaticiProfilForm : Form
 
         ustKart.Controls.AddRange(new Control[] { _lblAd, _lblBilgi, _lblOzet });
 
-        var sekmeler = new TabControl
+        var sekmeler = new SekmeKontrolu
         {
-            Dock = DockStyle.Fill,
-            Font = TemaRenkleri.AltBaslikFont(9.5f)
+            Dock = DockStyle.Fill
         };
-        KoyuSekmeStili.Uygula(sekmeler);
 
-        var tabAktif = new TabPage("Aktif İlanlar") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
-        var tabSatilan = new TabPage("Daha Önce Sattığı Ürünler") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
-        var tabYorumlar = new TabPage("Değerlendirmeler") { BackColor = TemaRenkleri.ArkaPlan, Padding = new Padding(10) };
+        var tabAktif = sekmeler.SekmeEkle("Aktif İlanlar");
+        var tabSatilan = sekmeler.SekmeEkle("Daha Önce Sattığı Ürünler");
+        var tabYorumlar = sekmeler.SekmeEkle("Değerlendirmeler");
 
         TabloStili.Uygula(_dgvAktifIlanlar);
         TabloStili.Uygula(_dgvSatilanlar);
@@ -97,8 +95,6 @@ public sealed class SaticiProfilForm : Form
         tabAktif.Controls.Add(_dgvAktifIlanlar);
         tabSatilan.Controls.Add(_dgvSatilanlar);
         tabYorumlar.Controls.Add(_dgvDegerlendirmeler);
-
-        sekmeler.TabPages.AddRange(new[] { tabAktif, tabSatilan, tabYorumlar });
 
         Controls.Add(sekmeler);
         Controls.Add(ustKart);

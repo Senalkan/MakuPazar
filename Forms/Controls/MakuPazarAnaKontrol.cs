@@ -21,7 +21,6 @@ public sealed class MakuPazarAnaKontrol : UserControl
     private readonly Label _lblSayfaBaslik = new();
     private readonly Label _lblAktifKullanici = new();
     private readonly ModernButon _btnMenuDaralt = new();
-    private readonly ModernButon _btnIlanVer = new();
 
     private readonly List<(Button Buton, string UzunMetin, string KisaMetin)> _menuButonlari = new();
     private Button? _seciliMenuButonu;
@@ -29,7 +28,8 @@ public sealed class MakuPazarAnaKontrol : UserControl
     private bool _menuAcik = true;
 
     private AnaSayfaKontrolu? _anaSayfa;
-    private MesajSiparisKontrolu? _mesajSiparis;
+    private MesajSiparisKontrolu? _mesajlar;
+    private MesajSiparisKontrolu? _siparisler;
     private TeklifEslesmeKontrolu? _teklifler;
     private FavoriBildirimKontrolu? _favoriler;
     private SaticiSiralamasiKontrolu? _siralama;
@@ -78,26 +78,25 @@ public sealed class MakuPazarAnaKontrol : UserControl
         _btnMenuDaralt.FlatAppearance.BorderSize = 0;
         _btnMenuDaralt.Size = new Size(36, 36);
         _btnMenuDaralt.Location = new Point(MenuGenis - 62, 8);
-        _btnMenuDaralt.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _btnMenuDaralt.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         _btnMenuDaralt.Cursor = Cursors.Hand;
         _btnMenuDaralt.KoseYaricapi = 9;
         _btnMenuDaralt.Click += MenuDaralt_Click;
 
+        ustLogoPanel.Resize += (_, _) =>
+        {
+            _btnMenuDaralt.Left = Math.Max(0, ustLogoPanel.ClientSize.Width - _btnMenuDaralt.Width - 8);
+            _btnMenuDaralt.Top = 8;
+        };
+
         ustLogoPanel.Controls.Add(_lblMarka);
         ustLogoPanel.Controls.Add(_btnMenuDaralt);
 
-        _btnIlanVer.Text = "＋  İlan Ver";
-        _btnIlanVer.Dock = DockStyle.Top;
-        _btnIlanVer.Height = 42;
-        _btnIlanVer.NormalRenk = TemaRenkleri.Mor;
-        _btnIlanVer.HoverRenk = TemaRenkleri.MorHover;
-        _btnIlanVer.Font = TemaRenkleri.AltBaslikFont(10f);
-        _btnIlanVer.Click += async (_, _) => await IlanVerAsync();
-
         var btnAnaSayfa = MenuButonuOlustur("🏠  Ana Sayfa", "🏠", async () => await AnaSayfaAcAsync());
-        var btnMesaj = MenuButonuOlustur("💬  Mesajlar & Siparişler", "💬", async () => await MesajSiparisAcAsync());
-        var btnTeklif = MenuButonuOlustur("🤝  Teklifler & Eşleşmeler", "🤝", async () => await TekliflerAcAsync());
-        var btnFavori = MenuButonuOlustur("❤️  Favoriler & Bildirimler", "❤️", async () => await FavorilerAcAsync());
+        var btnMesaj = MenuButonuOlustur("💬  Mesajlar", "💬", async () => await MesajlarAcAsync());
+        var btnSiparis = MenuButonuOlustur("📦  Siparişlerim", "📦", async () => await SiparislerAcAsync());
+        var btnTeklif = MenuButonuOlustur("🤝  Teklifler", "🤝", async () => await TekliflerAcAsync());
+        var btnFavori = MenuButonuOlustur("❤️  Favoriler", "❤️", async () => await FavorilerAcAsync());
         var btnSiralama = MenuButonuOlustur("🏆  Satıcı Sıralaması", "🏆", async () => await SiralamaAcAsync());
         var btnProfil = MenuButonuOlustur("👤  Profilim", "👤", async () => await ProfilAcAsync());
         _btnYonetici = MenuButonuOlustur("🛠️  Yönetim Paneli", "🛠️", async () => await YoneticiAcAsync());
@@ -124,9 +123,9 @@ public sealed class MakuPazarAnaKontrol : UserControl
         _solMenu.Controls.Add(btnSiralama);
         _solMenu.Controls.Add(btnFavori);
         _solMenu.Controls.Add(btnTeklif);
+        _solMenu.Controls.Add(btnSiparis);
         _solMenu.Controls.Add(btnMesaj);
         _solMenu.Controls.Add(btnAnaSayfa);
-        _solMenu.Controls.Add(_btnIlanVer);
         _solMenu.Controls.Add(ustLogoPanel);
 
         // ------------------------------------------------------------- Sag Icerik
@@ -150,6 +149,7 @@ public sealed class MakuPazarAnaKontrol : UserControl
         };
 
         _lblSayfaBaslik.Text = "Ana Sayfa";
+        _lblSayfaBaslik.UseMnemonic = false;
         _lblSayfaBaslik.Font = TemaRenkleri.BaslikFont(14f);
         _lblSayfaBaslik.ForeColor = TemaRenkleri.MetinKoyu;
         _lblSayfaBaslik.AutoSize = true;
@@ -158,10 +158,11 @@ public sealed class MakuPazarAnaKontrol : UserControl
         _lblAktifKullanici.Font = TemaRenkleri.AltBaslikFont(9.5f);
         _lblAktifKullanici.ForeColor = TemaRenkleri.MetinKoyu;
         _lblAktifKullanici.BackColor = TemaRenkleri.AcikMor;
-        _lblAktifKullanici.AutoSize = true;
-        _lblAktifKullanici.Padding = new Padding(12, 6, 12, 6);
-        _lblAktifKullanici.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _lblAktifKullanici.Location = new Point(ustBar.Width - 220, 17);
+        _lblAktifKullanici.AutoSize = false;
+        _lblAktifKullanici.AutoEllipsis = true;
+        _lblAktifKullanici.TextAlign = ContentAlignment.MiddleCenter;
+        _lblAktifKullanici.Padding = new Padding(12, 0, 12, 0);
+        _lblAktifKullanici.Size = new Size(200, 34);
         ustBar.Resize += (_, _) => KullaniciRozetiniKonumlandir(ustBar);
 
         ustBar.Controls.Add(_lblSayfaBaslik);
@@ -184,6 +185,7 @@ public sealed class MakuPazarAnaKontrol : UserControl
         var btn = new Button
         {
             Text = uzunMetin,
+            UseMnemonic = false,
             Dock = DockStyle.Top,
             Height = 44,
             FlatStyle = FlatStyle.Flat,
@@ -238,7 +240,6 @@ public sealed class MakuPazarAnaKontrol : UserControl
             buton.Padding = _menuAcik ? new Padding(12, 0, 0, 0) : new Padding(0);
         }
 
-        _btnIlanVer.Text = _menuAcik ? "＋  İlan Ver" : "＋";
         AnimasyonYardimcisi.GenislikGecisi(_solMenu, _menuAcik ? MenuGenis : MenuDar, 220);
     }
 
@@ -262,11 +263,18 @@ public sealed class MakuPazarAnaKontrol : UserControl
         await _anaSayfa.YenileAsync();
     }
 
-    private async Task MesajSiparisAcAsync()
+    private async Task MesajlarAcAsync()
     {
-        _mesajSiparis ??= new MesajSiparisKontrolu(_servisler.Sosyal, _oturum);
-        IcerikGoster("Mesajlar & Siparişler", _mesajSiparis);
-        await _mesajSiparis.YenileAsync();
+        _mesajlar ??= new MesajSiparisKontrolu(_servisler.Sosyal, _oturum, MesajSiparisBolumu.Mesajlar);
+        IcerikGoster("Mesajlar", _mesajlar);
+        await _mesajlar.YenileAsync();
+    }
+
+    private async Task SiparislerAcAsync()
+    {
+        _siparisler ??= new MesajSiparisKontrolu(_servisler.Sosyal, _oturum, MesajSiparisBolumu.Siparisler);
+        IcerikGoster("Siparişlerim", _siparisler);
+        await _siparisler.YenileAsync();
     }
 
     private async Task TekliflerAcAsync()
@@ -279,7 +287,7 @@ public sealed class MakuPazarAnaKontrol : UserControl
             _servisler.Rapor,
             _oturum);
 
-        IcerikGoster("Teklifler & Eşleşmeler", _teklifler);
+        IcerikGoster("Teklifler", _teklifler);
         await _teklifler.YenileAsync();
     }
 
@@ -293,7 +301,7 @@ public sealed class MakuPazarAnaKontrol : UserControl
             _servisler.Rapor,
             _oturum);
 
-        IcerikGoster("Favoriler & Bildirimler", _favoriler);
+        IcerikGoster("Favoriler ve Bildirimler", _favoriler);
         await _favoriler.YenileAsync();
     }
 
@@ -330,24 +338,6 @@ public sealed class MakuPazarAnaKontrol : UserControl
         await _yonetici.YenileAsync();
     }
 
-    private async Task IlanVerAsync()
-    {
-        if (_oturum.AktifKullanici is null)
-            return;
-
-        using var form = new IlanDuzenleForm(
-            _servisler.Ilan,
-            _servisler.Kategori,
-            _oturum.AktifKullanici.KullaniciId);
-
-        if (form.ShowDialog(this) != DialogResult.OK)
-            return;
-
-        ToastBildirim.Goster(this, "İlan Yayınlandı", "İlanınız ana sayfada listelendi.");
-        await AnaSayfaAcAsync();
-        _profil = null; // Profil sekmesi bir sonraki acilista guncel listeleri yukler.
-    }
-
     private void IcerikGoster(string baslik, Control kontrol)
     {
         _lblSayfaBaslik.Text = baslik;
@@ -374,6 +364,18 @@ public sealed class MakuPazarAnaKontrol : UserControl
 
     private void KullaniciRozetiniKonumlandir(Control ustBar)
     {
-        _lblAktifKullanici.Left = Math.Max(200, ustBar.Width - _lblAktifKullanici.Width - 26);
+        const int sagBosluk = 26;
+        const int enFazlaGenislik = 280;
+        const int enAzGenislik = 140;
+
+        int baslikSagi = _lblSayfaBaslik.Right;
+        int kullanilabilir = ustBar.ClientSize.Width - baslikSagi - sagBosluk - 16;
+
+        int genislik = Math.Min(enFazlaGenislik, Math.Max(enAzGenislik, kullanilabilir));
+        _lblAktifKullanici.Width = genislik;
+        _lblAktifKullanici.Height = 34;
+        _lblAktifKullanici.Left = Math.Max(baslikSagi + 16, ustBar.ClientSize.Width - genislik - sagBosluk);
+        _lblAktifKullanici.Top = Math.Max(0, (ustBar.ClientSize.Height - _lblAktifKullanici.Height) / 2);
+        _lblAktifKullanici.Visible = kullanilabilir >= enAzGenislik;
     }
 }
