@@ -22,6 +22,8 @@ public sealed class GirisForm : Form
     private readonly SekmeButonu _tabKayit = new();
     private readonly Panel _tabAltCizgi = new();
     private readonly YuvarlakKartPanel _kart = new();
+    private readonly TemaSeciciKontrol _temaSecici = new();
+    private bool _simulasyonAcik;
 
     private const int GIRIS_KART_YUKSEKLIGI = 424;
     private const int KAYIT_KART_YUKSEKLIGI = 490;
@@ -104,7 +106,7 @@ public sealed class GirisForm : Form
         {
             Text = "Öğrenci numaranla giriş yap,\nikinci el ilanlarını keşfet.",
             Font = TemaRenkleri.GovdeFont(9.5f),
-            ForeColor = TemaRenkleri.MetinSoluk,
+            ForeColor = Color.FromArgb(190, 204, 224),
             BackColor = Color.Transparent,
             Location = new Point(36, 208),
             Size = new Size(264, 46)
@@ -252,16 +254,34 @@ public sealed class GirisForm : Form
         kart.Controls.Add(_girisPaneli);
         kart.Controls.Add(_kayitPaneli);
 
+        _sagIcerik.Controls.Add(_temaSecici);
         _sagIcerik.Controls.Add(kart);
 
-        _sagIcerik.Resize += (_, _) => KartiOrtala();
+        _sagIcerik.Resize += (_, _) =>
+        {
+            KartiOrtala();
+            _temaSecici.Location = new Point(Math.Max(16, _sagIcerik.ClientSize.Width - _temaSecici.Width - 20), 14);
+        };
+
+        TemaRenkleri.TemaDegisti += GirisTemasiDegisti;
+        FormClosed += (_, _) => TemaRenkleri.TemaDegisti -= GirisTemasiDegisti;
 
         Controls.Add(_sagIcerik);
         Controls.Add(solRay);
 
         KartiOrtala();
+        _temaSecici.Location = new Point(Math.Max(16, _sagIcerik.ClientSize.Width - _temaSecici.Width - 20), 14);
 
         AcceptButton = _btnGiris;
+    }
+
+    private void GirisTemasiDegisti(object? sender, EventArgs e)
+    {
+        if (IsDisposed) return;
+        SekmeButonunuBicimlendir(_tabGiris, !_simulasyonAcik);
+        SekmeButonunuBicimlendir(_tabKayit, _simulasyonAcik);
+        _tabAltCizgi.BackColor = TemaRenkleri.Mor;
+        Invalidate(true);
     }
 
     /// <summary>
@@ -272,11 +292,11 @@ public sealed class GirisForm : Form
         if (_kart.Parent is null) return;
 
         _kart.Left = Math.Max(0, (_sagIcerik.ClientSize.Width - _kart.Width) / 2);
-        _kart.Top = Math.Max(0, (_sagIcerik.ClientSize.Height - _kart.Height) / 2);
+        _kart.Top = Math.Max(54, (_sagIcerik.ClientSize.Height - _kart.Height) / 2 + 12);
     }
 
     /// <summary>
-    /// Sol marka rayinin arka planini cizer: dikey gradyan, yumusak mor isilti ve ince ayirici.
+    /// Sol marka rayinin arka planini cizer: aktif temaya uygun dikey gradyan ve yumusak isiltilar.
     /// </summary>
     private static void SolRayiCiz(object? gonderen, PaintEventArgs e)
     {
@@ -289,38 +309,38 @@ public sealed class GirisForm : Form
 
         using (var zemin = new LinearGradientBrush(
                    alan,
-                   Color.FromArgb(32, 27, 72),
-                   TemaRenkleri.ArkaPlan,
+                   TemaRenkleri.RayUstRenk,
+                   TemaRenkleri.RayAltRenk,
                    LinearGradientMode.Vertical))
         {
             g.FillRectangle(zemin, alan);
         }
 
-        // Alt koseye yayilan yumusak isilti
+        // Alt koseye yayilan yumusak isilti (Pembe-Yesil temada zumrut yesili isilti)
         using (var isiltiYolu = new GraphicsPath())
         {
             isiltiYolu.AddEllipse(-160, alan.Height - 260, 420, 420);
             using var isiltiFircasi = new PathGradientBrush(isiltiYolu)
             {
-                CenterColor = Color.FromArgb(72, TemaRenkleri.Mor),
-                SurroundColors = new[] { Color.FromArgb(0, TemaRenkleri.Mor) }
+                CenterColor = Color.FromArgb(80, TemaRenkleri.VurguIkincil),
+                SurroundColors = new[] { Color.FromArgb(0, TemaRenkleri.VurguIkincil) }
             };
             g.FillPath(isiltiFircasi, isiltiYolu);
         }
 
-        // Ust koseye cok hafif ikinci isilti
+        // Ust koseye ikinci tema isiltisi
         using (var ustIsilti = new GraphicsPath())
         {
             ustIsilti.AddEllipse(alan.Width - 200, -180, 360, 360);
             using var ustFirca = new PathGradientBrush(ustIsilti)
             {
-                CenterColor = Color.FromArgb(46, Color.FromArgb(139, 124, 255)),
-                SurroundColors = new[] { Color.FromArgb(0, Color.FromArgb(139, 124, 255)) }
+                CenterColor = Color.FromArgb(62, TemaRenkleri.Mor),
+                SurroundColors = new[] { Color.FromArgb(0, TemaRenkleri.Mor) }
             };
             g.FillPath(ustFirca, ustIsilti);
         }
 
-        using var ayirici = new Pen(Color.FromArgb(38, 46, 76));
+        using var ayirici = new Pen(TemaRenkleri.Kenarlik);
         g.DrawLine(ayirici, alan.Width - 1, 0, alan.Width - 1, alan.Height);
     }
 
@@ -336,8 +356,8 @@ public sealed class GirisForm : Form
 
         using (var firca = new LinearGradientBrush(
                    kutu,
-                   Color.FromArgb(146, 132, 255),
                    TemaRenkleri.Mor,
+                   TemaRenkleri.VurguIkincil,
                    LinearGradientMode.ForwardDiagonal))
         {
             g.FillPath(firca, yol);
@@ -365,6 +385,7 @@ public sealed class GirisForm : Form
 
     private void SekmeDegistir(bool simulasyonSekmesi)
     {
+        _simulasyonAcik = simulasyonSekmesi;
         _girisPaneli.Visible = !simulasyonSekmesi;
         _kayitPaneli.Visible = simulasyonSekmesi;
 

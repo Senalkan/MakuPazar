@@ -1,7 +1,8 @@
 namespace MakuPazar.Core.Models;
 
 /// <summary>
-/// Platformdaki kullanici rollerini tanimlar.
+/// Platformdaki kullanıcı rollerini tanımlar.
+/// Rol bazlı yetkilendirme (ör. yönetici paneli erişimi) bu sabitler üzerinden yürütülür.
 /// </summary>
 public static class KullaniciRolleri
 {
@@ -10,7 +11,8 @@ public static class KullaniciRolleri
 }
 
 /// <summary>
-/// Kullanicilar tablosuna karsilik gelen alan varligi.
+/// Veritabanındaki <c>dbo.Kullanicilar</c> tablosuna karşılık gelen alan varlığı (Entity).
+/// Kampüs içi öğrenci ve yönetici hesap bilgilerini temsil eder.
 /// </summary>
 public sealed class Kullanici
 {
@@ -29,7 +31,8 @@ public sealed class Kullanici
 }
 
 /// <summary>
-/// Yeni ogrenci/kullanici kaydi icin veri transfer nesnesi (WinForms ve Web/Mobil API uyumlu).
+/// Yeni öğrenci/kullanıcı kaydı için kullanılan veri transfer nesnesi (DTO).
+/// Arayüz katmanından servis katmanına yalnızca kayıt için gereken ham verileri taşır.
 /// </summary>
 public sealed class KullaniciKayitIstegi
 {
@@ -44,7 +47,7 @@ public sealed class KullaniciKayitIstegi
 }
 
 /// <summary>
-/// Kullanici profil guncelleme istegi.
+/// Kullanıcı profil bilgilerini güncellemek için kullanılan veri transfer nesnesi (DTO).
 /// </summary>
 public sealed class ProfilGuncellemeIstegi
 {
@@ -57,7 +60,8 @@ public sealed class ProfilGuncellemeIstegi
 }
 
 /// <summary>
-/// Servis katmani islemleri icin standart sonuc zarfi.
+/// Servis katmanı işlemleri için standart sonuç zarfı (Result Pattern).
+/// İşlemin başarılı olup olmadığını ve kullanıcıya gösterilecek mesajı tek nesnede döndürür.
 /// </summary>
 public class IslemSonucu
 {
@@ -72,7 +76,7 @@ public class IslemSonucu
 }
 
 /// <summary>
-/// Veri donen servis islemleri icin standart sonuc zarfi.
+/// Başarı durumunda ek veri döndüren servis işlemleri için jenerik sonuç zarfı.
 /// </summary>
 public sealed class IslemSonucu<T> : IslemSonucu
 {

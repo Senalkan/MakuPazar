@@ -1,7 +1,8 @@
 namespace MakuPazar.Core.Models;
 
 /// <summary>
-/// Kategoriler tablosuna karsilik gelen alan varligi.
+/// Veritabanındaki <c>dbo.Kategoriler</c> tablosuna karşılık gelen alan varlığı (Entity).
+/// İlanları konusal olarak gruplamak ve filtrelemek için kullanılır.
 /// </summary>
 public sealed class Kategori
 {

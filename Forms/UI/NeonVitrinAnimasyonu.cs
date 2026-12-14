@@ -20,9 +20,9 @@ public sealed class NeonVitrinAnimasyonu : Control
         public Color Renk = Color.White;
     }
 
-    private static readonly Color NeonMor = Color.FromArgb(139, 124, 255);
-    private static readonly Color NeonCamgobegi = Color.FromArgb(34, 211, 238);
-    private static readonly Color NeonPembe = Color.FromArgb(244, 114, 182);
+    private static Color NeonMor => NeonCizim.Mor;
+    private static Color NeonCamgobegi => NeonCizim.Camgobegi;
+    private static Color NeonPembe => NeonCizim.Pembe;
 
     private readonly Timer _zamanlayici;
     private readonly List<Parcacik> _parcaciklar = new();
@@ -44,6 +44,14 @@ public sealed class NeonVitrinAnimasyonu : Control
 
         _zamanlayici = new Timer { Interval = 33 };
         _zamanlayici.Tick += (_, _) => ZamanAdimi();
+        TemaRenkleri.TemaDegisti += TemaDegisti_Yakala;
+    }
+
+    private void TemaDegisti_Yakala(object? sender, EventArgs e)
+    {
+        if (IsDisposed) return;
+        _parcaciklar.Clear();
+        Invalidate();
     }
 
     protected override void OnVisibleChanged(EventArgs e)
@@ -63,6 +71,7 @@ public sealed class NeonVitrinAnimasyonu : Control
     {
         if (disposing)
         {
+            TemaRenkleri.TemaDegisti -= TemaDegisti_Yakala;
             _zamanlayici.Stop();
             _zamanlayici.Dispose();
         }

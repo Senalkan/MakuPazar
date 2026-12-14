@@ -1,9 +1,9 @@
 namespace MakuPazar.Core.Services;
 
 /// <summary>
-/// Uygulamanin tum is katmanlarini tek bir bagimlilik paketinde toplar.
-/// WinForms kabugu, okul uygulamasina gomulen kontrol ve gelecekteki Web API
-/// katmani ayni servis paketini kullanabilir.
+/// Uygulamanın tüm iş katmanı servislerini tek bir cephe (Facade / Servis Paketi) altında toplar.
+/// WinForms masaüstü kabuğu, üniversite uygulamasına gömülen kontrol ve gelecekteki Web API
+/// katmanı aynı servis paketini paylaşarak iş kurallarında tutarlılık sağlar.
 /// </summary>
 public sealed class MakuPazarServisleri
 {

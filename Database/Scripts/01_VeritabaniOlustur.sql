@@ -1,7 +1,8 @@
 ﻿-- ============================================================================
--- MaküPazar - Veritabanı ve Tablo Oluşturma Betiği
--- Veritabani: MakuPazarDB
--- Hedef: Microsoft SQL Server (T-SQL)
+-- MaküPazar - Veritabanı ve Tablo Oluşturma Betiği (DDL)
+-- Veritabanı: MakuPazarDB | Hedef: Microsoft SQL Server (T-SQL)
+-- Tasarım Yaklaşımı: 3. Normal Form (3NF) uyumlu ilişkisel veritabanı modeli
+-- Bütünlük Kısıtlamaları: PK (Varlık), FK (Referans), UNIQUE & CHECK (Alan)
 -- ============================================================================
 
 SET ANSI_NULLS ON;
@@ -18,7 +19,8 @@ GO
 USE MakuPazarDB;
 GO
 
--- 1. Kullanicilar Tablosu
+-- 1. Kullanicilar Tablosu (Varlık Bütünlüğü: PK_Kullanicilar; Tekillik: UQ_Kullanicilar_Eposta;
+--    Alan Bütünlüğü: CK_Kullanicilar_Rol, CK_Kullanicilar_AdSoyad_BosOlamaz)
 IF OBJECT_ID(N'dbo.Kullanicilar', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Kullanicilar
@@ -44,8 +46,8 @@ BEGIN
 END
 GO
 
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
+-- Filtrelenmiş Tekil İndeks (Filtered Unique Index):
+-- Öğrenci numarası NULL olmayan kayıtlarda aynı numaranın tekrar girilmesini engeller.
     WHERE name = N'UQ_Kullanicilar_OgrenciNo'
       AND object_id = OBJECT_ID(N'dbo.Kullanicilar')
 )
@@ -56,7 +58,7 @@ BEGIN
 END
 GO
 
--- 2. Kategoriler Tablosu
+-- 2. Kategoriler Tablosu (Ürün sınıflandırması; UQ_Kategoriler_KategoriAdi ile tekil ad)
 IF OBJECT_ID(N'dbo.Kategoriler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Kategoriler
@@ -74,7 +76,9 @@ BEGIN
 END
 GO
 
--- 3. Ilanlar Tablosu (SATIS ve IHTIYAC ilanlari tek tabloda yonetilir)
+-- 3. Ilanlar Tablosu (SATIS ve IHTIYAC ilanları tek tabloda modellenir.
+--    Referans Bütünlüğü: FK_Ilanlar_Kullanicilar, FK_Ilanlar_Kategoriler
+--    Alan/Tutarlılık Bütünlüğü: CK_Ilanlar_FiyatButceTutarliligi ile SATIS'ta Fiyat, IHTIYAC'ta MaksimumButce zorunlu kılınır.)
 IF OBJECT_ID(N'dbo.Ilanlar', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Ilanlar
@@ -110,7 +114,8 @@ BEGIN
 END
 GO
 
--- 4. IlanFotograflari Tablosu (Ek Tablo: coklu urun gorseli destegi)
+-- 4. IlanFotograflari Tablosu (1:N ilişki ile çoklu ürün görseli desteği;
+--    ON DELETE CASCADE sayesinde ilan silindiğinde bağlı fotoğraflar da otomatik temizlenir.)
 IF OBJECT_ID(N'dbo.IlanFotograflari', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.IlanFotograflari
@@ -127,7 +132,8 @@ BEGIN
 END
 GO
 
--- 5. Teklifler Tablosu (Ihtiyac ilanlarina urun/fiyat teklifleri)
+-- 5. Teklifler Tablosu (İlanlara gelen fiyat teklifleri ve karşı teklif pazarlık süreci;
+--    CK_Teklifler_Tutar > 0 ile geçersiz tutar engellenir.)
 IF OBJECT_ID(N'dbo.Teklifler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Teklifler
@@ -156,7 +162,8 @@ BEGIN
 END
 GO
 
--- 6. Siparisler Tablosu (Kampus ici elden teslim siparis takibi)
+-- 6. Siparisler Tablosu (Kampüs içi elden teslim sipariş takibi ve karşılıklı onay;
+--    CK_Siparisler_Taraflar (AliciId <> SaticiId) ile kullanıcının kendi ilanını satın alması engellenir.)
 IF OBJECT_ID(N'dbo.Siparisler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Siparisler
@@ -187,7 +194,8 @@ BEGIN
 END
 GO
 
--- 7. Mesajlar Tablosu
+-- 7. Mesajlar Tablosu (Öğrenciler arası ilan bağlantılı veya genel mesajlaşma;
+--    CK_Mesajlar_Taraflar ile kişinin kendine mesaj atması, CK_Mesajlar_Icerik ile boş mesaj önlenir.)
 IF OBJECT_ID(N'dbo.Mesajlar', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Mesajlar
@@ -210,7 +218,8 @@ BEGIN
 END
 GO
 
--- 8. Favoriler Tablosu
+-- 8. Favoriler Tablosu (Kullanıcılar <-> İlanlar arasında N:M çoka-çok ilişkiyi çözen köprü tablo;
+--    UQ_Favoriler_Kullanici_Ilan ile aynı ilanın iki kez favorilenmesi engellenir.)
 IF OBJECT_ID(N'dbo.Favoriler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Favoriler
@@ -228,7 +237,8 @@ BEGIN
 END
 GO
 
--- 9. Degerlendirmeler Tablosu
+-- 9. Degerlendirmeler Tablosu (Tamamlanan sipariş sonrası alıcının satıcıya verdiği 1–5 yıldız puan;
+--    UQ_Degerlendirmeler_Siparis_Kullanici ile her sipariş için tek değerlendirme kuralı sağlanır.)
 IF OBJECT_ID(N'dbo.Degerlendirmeler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Degerlendirmeler
@@ -252,7 +262,7 @@ BEGIN
 END
 GO
 
--- 10. Bildirimler Tablosu
+-- 10. Bildirimler Tablosu (Trigger ve Stored Procedure'lerin ürettiği olay bildirimleri)
 IF OBJECT_ID(N'dbo.Bildirimler', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Bildirimler

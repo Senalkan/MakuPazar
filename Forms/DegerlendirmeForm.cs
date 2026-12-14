@@ -77,7 +77,7 @@ public sealed class DegerlendirmeForm : Form
             {
                 Text = "☆",
                 Font = new Font("Segoe UI Symbol", 30f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(120, 130, 155),
+                ForeColor = TemaRenkleri.MetinSoluk,
                 Location = new Point(i * 58, 0),
                 Size = new Size(56, 60),
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -161,7 +161,7 @@ public sealed class DegerlendirmeForm : Form
             _yildizlar[i].Text = dolu ? "★" : "☆";
             _yildizlar[i].ForeColor = dolu
                 ? TemaRenkleri.Uyari
-                : Color.FromArgb(120, 130, 155);
+                : TemaRenkleri.MetinSoluk;
         }
 
         _lblPuan.Text = $"{_puan} / 5 yıldız seçildi";

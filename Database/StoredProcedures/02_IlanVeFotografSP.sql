@@ -7,10 +7,12 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 02. Ilanlar ve Ilan Fotograflari Stored Procedure'leri
+-- 02. İlanlar ve İlan Fotoğrafları Stored Procedure'leri
+-- VTYS Teknikleri: INNER JOIN, LEFT JOIN, OUTER APPLY (kapak fotoğrafı seçimi),
+-- dinamik ORDER BY CASE sıralaması ve çoklu sonuç kümesi (Multiple Result Sets).
 -- ============================================================================
 
--- 1. Ilan Olustur (INSERT)
+-- 1. İlan Oluştur (INSERT - Tür bazlı Fiyat/Bütçe tutarlılığı kontrolü ve kapak fotoğrafı ekleme)
 CREATE OR ALTER PROCEDURE dbo.sp_IlanOlustur
     @KullaniciId    INT,
     @KategoriId     INT,
@@ -73,7 +75,7 @@ BEGIN
 END
 GO
 
--- 2. Ilan Guncelle (UPDATE - Yetki kontrolu ile)
+-- 2. İlan Güncelle (UPDATE - Yalnızca ilan sahibinin güncellemesine izin veren yetki kontrolü)
 CREATE OR ALTER PROCEDURE dbo.sp_IlanGuncelle
     @IlanId         INT,
     @IslemYapanId   INT,
@@ -127,7 +129,9 @@ BEGIN
 END
 GO
 
--- 3. Ilan Sil (DELETE - Iliskisel bagimliligi yoksa hard delete, varsa Kaldirildi olarak isaretle)
+-- 3. İlan Sil (DELETE - Referans Bütünlüğü Kontrollü Silme)
+--    İlana bağlı sipariş, teklif veya mesaj varsa geçmiş kayıtları bozmamak için
+--    durum 'Kaldirildi' yapılır (yumuşak silme); bağımlılık yoksa fiziksel DELETE uygulanır.
 CREATE OR ALTER PROCEDURE dbo.sp_IlanSil
     @IlanId       INT,
     @IslemYapanId INT,
@@ -168,8 +172,9 @@ BEGIN
 END
 GO
 
--- 4. Ilanlari Arama, Filtreleme ve Siralama (SELECT - INNER JOIN + LEFT JOIN)
--- EnPahali ve EnUcuz siralamalari YALNIZCA aktif SATIS ilanlari uzerinden yapilir.
+-- 4. İlanları Arama, Filtreleme ve Sıralama (SELECT + INNER JOIN + OUTER APPLY + LEFT JOIN)
+--    Not: EnPahali ve EnUcuz sıralamaları yalnızca aktif SATIS ilanları üzerinden yapılır.
+--    OUTER APPLY, her ilanın tek kapak fotoğrafını performanslı biçimde yanına bağlar.
 CREATE OR ALTER PROCEDURE dbo.sp_IlanlariFiltrele
     @AramaMetni         NVARCHAR(150) = NULL,
     @KategoriId         INT = NULL,
@@ -241,7 +246,8 @@ BEGIN
 END
 GO
 
--- 5. Ilan Detayi Getir ve Goruntulenme Sayisini Artir (SELECT + UPDATE)
+-- 5. İlan Detayı Getir ve Görüntülenme Sayısını Artır (UPDATE + Çoklu SELECT Sonuç Kümesi)
+--    İlk sonuç kümesi ilan özetini, ikinci sonuç kümesi ilanın tüm fotoğraflarını döndürür.
 CREATE OR ALTER PROCEDURE dbo.sp_IlanDetayGetir
     @IlanId           INT,
     @GoruntulenmeArtir BIT = 1,
@@ -299,7 +305,7 @@ BEGIN
 END
 GO
 
--- 6. Kullanicinin Aktif ve Gecmis Ilanlarini Listele (Profilim sayfasi icin)
+-- 6. Kullanıcının Aktif ve Geçmiş İlanlarını Listele (Profilim sayfası için)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciIlanlariniListele
     @KullaniciId INT,
     @DurumGrubu  NVARCHAR(20) = N'Tumu' -- 'Aktif', 'Gecmis', 'Tumu'
@@ -347,7 +353,7 @@ BEGIN
 END
 GO
 
--- 7. En Pahali Aktif Satis Urunu Sorgusu (Subquery + MAX kullanimi)
+-- 7. En Pahalı Aktif Satış Ürünü Sorgusu (Alt Sorgu / Subquery + MAX() Kümeleme Fonksiyonu)
 CREATE OR ALTER PROCEDURE dbo.sp_EnPahaliUrunGetir
 AS
 BEGIN

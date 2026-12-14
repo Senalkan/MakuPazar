@@ -1,108 +1,134 @@
 # MaküPazar — Kampüs İkinci El Alışveriş ve İhtiyaç Platformu
 
-**MaküPazar**, Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ) öğrencilerinin kampüs içinde
-elden teslim mantığıyla ikinci el ürün alıp satabildiği ve ihtiyaç ilanı yayınlayabildiği
-bir masaüstü uygulamasıdır. Proje; SQL Server, T-SQL stored procedure'ler ve katmanlı
-bir .NET mimarisi üzerine kurulmuştur.
+**MaküPazar**, Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ) öğrencilerinin kampüs içinde elden teslim mantığıyla ikinci el ürün alıp satabildiği ve ihtiyaç ilanı yayınlayabildiği katmanlı bir **.NET 10 WinForms + SQL Server** masaüstü uygulamasıdır.
 
-Uygulama tamamlanmış bir ürün olarak çalışır: ana sayfada arama ve rastgele ilan akışı,
-mesajlaşma ve sipariş yönetimi, salt okunur öğrenci profili, favoriler, bildirimler,
-satıcı sıralaması ve yönetici paneli aynı kabuk içinde yer alır.
+Proje, **Yönetim Bilişim Sistemleri (YBS) — Veritabanı Yönetim Sistemleri (VTYS)** dersi gereksinimleri doğrultusunda 3. Normal Form (3NF) ilişkisel şema, **Stored Procedure (Saklı Yordam)** tabanlı güvenli veri erişimi, **Trigger (Tetikleyici)** otomasyonları ve **Covering Nonclustered Index** performans iyileştirmeleri üzerine inşa edilmiştir.
 
-## Öne Çıkan Özellikler
+---
 
-- **Ana Sayfa:** Ürün, ders kitabı veya anahtar kelimeyle arama; kategori, ilan türü,
-  ürün durumu, fiyat aralığı ve sıralama filtreleri. İlanlar her açılışta rastgele sıralanır.
-- **Boş Durum:** Hiç ilan yokken ana sayfada "Şu an ilan yok" mesajı gösterilir.
-- **İlan Yönetimi:** Satılık ve ihtiyaç ilanı oluşturma, düzenleme, fotoğraf ekleme,
-  ilan detayı, favorileme ve satıcıya mesaj gönderme. Satış ilanlarında fiyat,
-  ihtiyaç ilanlarında maksimum bütçe belirtilir.
-- **Mesajlar:** Sohbet geçmişi ve okunmamış mesaj sayacı.
-- **Teklifler:** Satın alma talebi gönderildiğinde ilan fiyatı üzerinden
-  teklif oluşur; satıcı teklifi kabul edebilir, reddedebilir veya farklı bir fiyatla
-  karşı teklif verebilir. Sıra her zaman karşı taraftadır ve kabul edilen teklif
-  anlaşılan tutar üzerinden siparişe dönüşür (ihtiyaç ilanlarında da sipariş oluşur).
-  Teklif ve açıklaması aynı zamanda **Teklifler** listesinde ve **Mesajlar** kutusunda
-  `[Teklif: 300,00 TL] açıklama` biçiminde görünür; taraflar oradan da yazışabilir.
-- **Siparişlerim:** Yalnızca kendi alım-satım işlemleriniz listelenir. Alıcı ve satıcı karşılıklı onayı olmadan satış onaylanmaz;
-  satıcı 15 gün içinde onaylamazsa sistem otomatik onaylar ve satıcıya bilgi verir.
-  Teslimden sonra alıcı satıcıyı 1–5 yıldızla puanlayabilir. Sipariş tamamlandığında
-  satış ilanı "Satıldı", karşılanan ihtiyaç ilanı "Pasif" olur ve aktif listeden kalkar.
-- **Profilim:** Okul kaydından gelen ad soyad, öğrenci numarası, üniversite ve bölüm
-  bilgileri **salt okunurdur**; yalnızca profil fotoğrafı değiştirilebilir.
-  Aktif ilanlar ve geçmiş ilanlar ayrı sekmelerde listelenir.
-- **Favoriler ve Bildirimler:** Favori ilanlar ve okunmamış bildirim merkezi.
-- **Satıcı Sıralaması:** Tamamlanan siparişlere göre en çok satış yapan öğrenciler.
-- **Yönetim Paneli:** Yalnızca yönetici rolündeki kullanıcılara görünür; uygunsuz ilan
-  kaldırma, kategori ekleme ve özet istatistikler.
-- **Koyu Tema & Animasyon:** Tüm ekranlar koyu tema paleti, yuvarlatılmış kartlar,
-  yumuşak geçişler ve toast bildirimleriyle çalışır.
-- **Gömülebilir Yapı:** `MakuPazarAnaKontrol` bir `UserControl` olduğu için okulun mevcut
-  masaüstü uygulamasına doğrudan eklenebilir.
+## 1. Katmanlı Sistem Mimarisi
 
-> **Not:** Okul Bilgi Sistemi (OBS) veritabanı bu proje kapsamında bağlı değildir.
-> Bu nedenle giriş ekranındaki **"Demo Öğrenci Kaydı"** sekmesi yalnızca sunum/test
-> amacıyla öğrenci profili oluşturur. Normal giriş **öğrenci numarası + şifre** ile yapılır.
+Uygulama; arayüz, iş kuralları, veri erişim ve veritabanı sorumluluklarını birbirinden ayıran **çok katmanlı mimari** ile geliştirilmiştir:
 
-## Mimari
-
-```
-MakuPazar.sln
-├─ Core/        (MakuPazar.Core)      → Models, DataAccess, Services (UI bağımsız)
-├─ Forms/       (MakuPazar.WinForms)  → WinForms arayüzü + gömülebilir UserControl
-├─ Tests/       (MakuPazar.Tests)     → xUnit birim ve veritabanı testleri
-└─ Database/                          → T-SQL betikleri, stored procedure'ler, ERD
+```mermaid
+flowchart TD
+    UI["1 - Arayuz Katmani (MakuPazar.WinForms)<br/>Formlar, Sayfalar ve Tema Bilesenleri"] --> SVC["3_IsKurallari (Services)<br/>Dogrulama, Yetkilendirme, PBKDF2-SHA256, Hata Gunlugu"]
+    SVC --> DAL["2_VeriErisim (DataAccess)<br/>ADO.NET VeritabaniBaglantisi, Transaction ve Depolar"]
+    SVC --> MDL["1_Modeller (Models)<br/>Varliklar (Entity) ve Veri Transfer Nesneleri (DTO)"]
+    DAL --> MDL
+    DAL --> DB["MakuPazarDB (SQL Server)<br/>10 Tablo, Stored Procedure, Trigger ve Index Yapilari"]
 ```
 
-- `Core/Models`: `Kullanici`, `Ilan`, `Teklif`, `Siparis`, `Mesaj`, `Favori`, `Bildirim` vb.
-- `Core/DataAccess`: Stored procedure tabanlı ADO.NET depoları ve bağlantı yönetimi.
-- `Core/Services`: Kimlik/oturum, ilan/pazar, teklif/eşleşme, mesaj/sipariş ve raporlama
-  iş kuralları. `MakuPazarServisleri` tüm servisleri tek pakette toplar.
-- `Forms/Controls`: Ana kabuk (`MakuPazarAnaKontrol`) ve ekranlar (`AnaSayfaKontrolu`,
-  `MesajSiparisKontrolu`, `ProfilKontrolu`, `FavoriBildirimKontrolu`, ...).
-- `Forms/UI`: Koyu tema paleti, yuvarlatılmış kartlar, özel butonlar, tablo/sekme stilleri,
-  animasyon yardımcıları ve toast bildirimleri.
+- **`Models` (Varlıklar ve DTO'lar):** Veritabanı tablolarına karşılık gelen varlık sınıflarını (`Kullanici`, `Kategori`, `Ilan`, `Teklif`, `Siparis`, `Mesaj`, `Degerlendirme`, `Bildirim`) ve servis istek/cevap zarflarını (`IslemSonucu<T>`, `IlanFiltreIstegi`, `KullaniciKayitIstegi`) barındırır.
+- **`DataAccess` (Veri Erişim Katmanı):** Doğrudan string SQL birleştirmek yerine yalnızca `CommandType.StoredProcedure` ve `SqlParameter` kullanarak **SQL Injection** saldırılarını önler. Yazma işlemleri `VeritabaniBaglantisi.TransactionIleCalistirAsync` üzerinden **ACID** uyumlu atomik `SqlTransaction` bloğunda çalışır (hata durumunda `Rollback`, başarıda `Commit`).
+- **`Services` (İş Kuralları Katmanı):** Girdi doğrulamalarını, rol bazlı yetkilendirmeyi (`Ogrenci` / `Yonetici`), **PBKDF2-SHA256** tuzlu şifre özetlemeyi (`SifreHashleyici`), dış yapılandırma okumayı (`YapilandirmaServisi`) ve güvenli hata günlüğünü (`HataGunlugu`) yönetir. UI bağımlılığı olmadığı için aynı çekirdek katman ileride bir ASP.NET Core Web API projesine doğrudan bağlanabilir.
+- **`Forms` (Arayüz Katmanı):** Koyu tema destekli ana kabuk (`MakuPazarAnaKontrol` `UserControl`), sekme sayfaları (`Forms/Controls/`) ve açılan detay pencerelerinden (`Forms/*.cs`) oluşur. `MakuPazarAnaKontrol` bir `UserControl` olduğu için üniversitenin mevcut masaüstü uygulamasına doğrudan gömülebilir.
 
-## Kurulum
+---
 
-### 1. Veritabanı
+## 2. Visual Studio Solution Explorer Rehberi
 
-SQL Server üzerinde betikleri **sırayla** çalıştırın:
+Proje dosyaları fiziksel olarak bozulmadan, Visual Studio sağdaki **Solution Explorer** penceresinde her bileşenin kolayca bulunabilmesi için mantıksal klasörler altında gruplanmıştır:
 
+| Solution Explorer Klasörü | Kapsadığı Proje / Dosyalar | İçerik Açıklaması |
+| :--- | :--- | :--- |
+| **`1 - Arayuz Katmani (Sayfalar ve Formlar)`** | `MakuPazar.WinForms` | Masaüstü kullanıcı arayüzü |
+| ↳ `1_Sayfalar_ve_Listeler (Ana Ekranlar)` | `Forms/Controls/*.cs` | Ana sayfa, teklifler/eşleşmeler, mesajlar/siparişler, favoriler, satıcı sıralaması, profil, yönetici paneli |
+| ↳ `2_Acilan_Pencereler (Giris ve Detay Formlari)` | `AnaForm.cs`, `GirisForm.cs`, `IlanDetayForm.cs`, `IlanDuzenleForm.cs`, `SaticiProfilForm.cs`, `DegerlendirmeForm.cs` | Giriş/kayıt, ilan detay/düzenleme, satıcı profili ve değerlendirme pencereleri |
+| ↳ `3_Tema_ve_Gorsel_Bilesenler` | `Forms/UI/*.cs` | Tema paleti, özel çizimli kontroller, sekme çubuğu, avatar ve animasyon bileşenleri |
+| **`2 - Is ve Veri Katmani (Modeller, Servisler, SQL)`** | `MakuPazar.Core` | Arayüzden bağımsız çekirdek kütüphane |
+| ↳ `1_Modeller (Tablo Varliklari)` | `Models/*.cs` | Tablo varlıkları, sabitler ve DTO sınıfları |
+| ↳ `2_VeriErisim (SQL ve StoredProcedure)` | `DataAccess/*.cs` | ADO.NET bağlantı/transaction yöneticisi ve Repository depoları |
+| ↳ `3_IsKurallari (Servisler ve Guvenlik)` | `Services/*.cs` | İş kuralları, PBKDF2 şifre hashleme, yapılandırma ve hata günlüğü |
+| **`3 - Veritabani Betikleri (Tablolar, SP, Trigger, Diyagram)`** | Doğrudan çözüm öğeleri | Tek tıkla açılabilen SQL ve diyagram dosyaları |
+| ↳ `Tablolar_ve_Kurulum` | `Database/Scripts/*.sql` | DDL tablo kurulumu, başlangıç kategorileri, geçiş betikleri ve VTYS sorguları |
+| ↳ `Stored_Procedures` | `Database/StoredProcedures/*.sql` | Tüm CRUD, filtreleme, pazarlık, eşleşme ve raporlama saklı yordamları |
+| ↳ `Trigger_ve_Indeksler` | `Database/Triggers/*.sql`, `Database/Indexes/*.sql` | Otomatik durum/bildirim tetikleyicileri ve performans indeksleri |
+| ↳ `ER_Diyagrami` | `Database/ERD/MakuPazar_ERD.md` | Tüm tabloları ve sütunları içeren güncel Mermaid ER diyagramı |
+| **`4 - Birim Testler`** | `MakuPazar.Tests` (`TemelTestleri.cs`) | xUnit tabanlı şifre, yapılandırma ve veritabanı testleri |
+
+---
+
+## 3. Veritabanı Tasarımı (`MakuPazarDB`)
+
+Veritabanı **3. Normal Form (3NF)** ilkelerine uygun **10 ilişkisel tablodan** oluşur. Ayrıntılı sütun listesi ve kısıtlama açıklamaları için [MakuPazar_ERD.md](Database/ERD/MakuPazar_ERD.md) dosyasına bakabilirsiniz.
+
+### Özet İlişki Şeması
+
+```mermaid
+erDiagram
+    KULLANICILAR ||--o{ ILANLAR : "yayinlar"
+    KATEGORILER ||--o{ ILANLAR : "siniflandirir"
+    ILANLAR ||--o{ ILAN_FOTOGRAFLARI : "icermektedir"
+    ILANLAR ||--o{ TEKLIFLER : "alir"
+    KULLANICILAR ||--o{ TEKLIFLER : "gonderir"
+    ILANLAR ||--o{ SIPARISLER : "konu_olur"
+    KULLANICILAR ||--o{ SIPARISLER : "alici_veya_satici"
+    KULLANICILAR ||--o{ MESAJLAR : "gonderir_alir"
+    KULLANICILAR ||--o{ FAVORILER : "kaydeder"
+    ILANLAR ||--o{ FAVORILER : "favorilenir"
+    SIPARISLER ||--o{ DEGERLENDIRMELER : "degerlendirilir"
+    KULLANICILAR ||--o{ BILDIRIMLER : "alir"
 ```
-Database/Scripts/01_VeritabaniOlustur.sql
-Database/Scripts/02_BaslangicVerileri.sql
-Database/StoredProcedures/01_KullaniciVeKategoriSP.sql
-Database/StoredProcedures/02_IlanVeFotografSP.sql
-Database/StoredProcedures/03_TeklifVeEslesmeSP.sql
-Database/StoredProcedures/04_SiparisMesajVeSosyalSP.sql
-Database/StoredProcedures/05_RaporVeYonetimSP.sql
-Database/Triggers/01_MakupazarTriggerlari.sql
-Database/Indexes/01_PerformansIndeksleri.sql
-```
 
-Mevcut bir veritabanını güncellerken, stored procedure'leri yeniden çalıştırmadan
-önce şu geçiş betiklerini sırayla uygulayın:
+### Temel VTYS Teknikleri
 
-```
-Database/Scripts/04_SiparisOnayVePuanlama.sql
-Database/Scripts/05_TeklifKarsiTeklif.sql
-```
+1. **Veri Bütünlüğü Kısıtlamaları (`01_VeritabaniOlustur.sql`):**
+   - **Varlık ve Tekillik Bütünlüğü:** Tüm tablolarda `PRIMARY KEY CLUSTERED`, ayrıca `UQ_Kullanicilar_Eposta`, `UQ_Kategoriler_KategoriAdi`, `UQ_Favoriler_Kullanici_Ilan`, `UQ_Degerlendirmeler_Siparis_Kullanici` ve `NULL` değerleri hariç tutan filtrelenmiş `UQ_Kullanicilar_OgrenciNo` tekil indeksi.
+   - **Referans Bütünlüğü:** `FOREIGN KEY` bağlantıları; `IlanFotograflari` tablosunda `ON DELETE CASCADE`.
+   - **Alan Bütünlüğü (`CHECK`):** `CK_Ilanlar_FiyatButceTutarliligi` (satış ilanında `Fiyat > 0`, ihtiyaç ilanında `MaksimumButce > 0`), `CK_Siparisler_Taraflar` (`AliciId <> SaticiId`), `CK_Mesajlar_Taraflar` (`GonderenId <> AliciId`), `CK_Degerlendirmeler_Puan` (`1..5`).
+2. **Stored Procedure Yaklaşımı (`Database/StoredProcedures/`):**
+   - Bütün veritabanı işlemleri parametreli saklı yordamlar üzerinden yürütülür (`sp_IlanlariFiltrele`, `sp_TeklifKarsiTeklif`, `sp_SiparisOnayla`, `sp_EnCokSatanOgrenciler`, `sp_KategoriBazliIstatistikler` vb.).
+   - `INNER JOIN`, `LEFT JOIN`, `OUTER APPLY`, `GROUP BY`, `HAVING`, `COUNT(DISTINCT ...)`, `AVG`, `MIN`, `MAX`, `SUM`, CTE (`WITH`) ve alt sorgular (`Subquery`) doğrudan uygulama özelliklerine hizmet eder. Ayrıca ders değerlendirmesi için özet sorgular [03_VTYS_ZorunluSorgular.sql](Database/Scripts/03_VTYS_ZorunluSorgular.sql) dosyasında derlenmiştir.
+3. **Trigger Yapıları (`01_MakupazarTriggerlari.sql`):**
+   - `trg_SiparisTamamlandi_IlanSatildiYap` (`AFTER UPDATE ON dbo.Siparisler`): SQL Server'ın `inserted` ve `deleted` sanal tablolarını karşılaştırarak sipariş `'Tamamlandi'` olduğunda satış ilanını `'Satildi'`, karşılanan ihtiyaç ilanını `'Pasif'` yapar ve alıcı/satıcıya bildirim ekler.
+   - `trg_IlanEklendi_OtomatikEslesmeBildirimi` (`AFTER INSERT ON dbo.Ilanlar`): `inserted` tablosu üzerinden yeni eklenen aktif ilanı karşı türdeki (`SATIS` ↔ `IHTIYAC`) bütçe ve kategoriye uygun ilanlarla eşleştirip otomatik bildirim üretir.
+4. **Performans İndeksleri (`01_PerformansIndeksleri.sql`):**
+   - Sık sorgulanan filtreleme, profil listeleme, satıcı ciro/satış raporu ve okunmamış mesaj/bildirim sorguları için bileşik **Nonclustered Index** ve `INCLUDE(...)` yan tümceli **Covering Index** yapıları tanımlanmıştır (Key Lookup maliyetini ortadan kaldırır).
 
-SSMS kullanıyorsanız dosyaları doğrudan açıp çalıştırabilirsiniz. `sqlcmd` ile
-çalıştırırken Türkçe karakterlerin bozulmaması için UTF-8 bayrağını kullanın:
+---
+
+## 4. Öne Çıkan Uygulama Özellikleri
+
+- **Ana Sayfa ve Akıllı Filtreleme:** Anahtar kelime arama, kategori, ilan türü (`SATIS` / `IHTIYAC`), ürün durumu, fiyat aralığı ve sıralama filtreleri.
+- **Karşı Teklifli Pazarlık Akışı:** Satın alma talebi veya teklif gönderildiğinde ilan sahibi kabul/red verebilir ya da farklı bir fiyatla **karşı teklif** gönderebilir. Sıra her zaman karşı taraftadır (`SonTeklifVerenId`); teklif mesaj kutusuna `[Teklif: ... TL]` biçiminde otomatik düşer ve kabul edildiğinde anlaşılan tutar üzerinden siparişe dönüşür.
+- **Karşılıklı Sipariş Onayı ve 15 Gün Otomatik Onay:** Elden teslim güvenliği için alıcı ve satıcı siparişi karşılıklı onaylar; alıcı onayladıktan sonra satıcı 15 gün içinde onay vermezse sistem siparişi otomatik onaylar. Teslim sonrasında alıcı satıcıyı 1–5 yıldızla değerlendirebilir.
+- **Salt Okunur Öğrenci Profili:** Ad soyad, öğrenci numarası, üniversite ve bölüm bilgileri okul kaydından geldiği için salt okunurdur; aktif ve geçmiş ilanlar ayrı sekmelerde görüntülenir.
+- **Favoriler, Bildirimler, Satıcı Sıralaması ve Yönetici Paneli:** Favori takibi, bildirim merkezi, tamamlanmış siparişlere göre satıcı liderlik tablosu ve yönetici rolüne özel moderasyon/istatistik paneli.
+
+> **Akademik Not:** Üniversitenin Öğrenci Bilgi Sistemi (OBS) veritabanı bu proje kapsamında doğrudan bağlı değildir. Bu nedenle giriş ekranındaki **"Demo Öğrenci Kaydı"** sekmesi sunum ve test amacıyla örnek öğrenci hesabı oluşturur.
+
+---
+
+## 5. Kurulum ve Çalıştırma
+
+### Adım 1: Veritabanının Kurulması (SQL Server)
+
+SQL Server Management Studio (SSMS) veya `sqlcmd` üzerinde aşağıdaki betikleri **sırasıyla** çalıştırın:
+
+1. [Database/Scripts/01_VeritabaniOlustur.sql](Database/Scripts/01_VeritabaniOlustur.sql)
+2. [Database/Scripts/02_BaslangicVerileri.sql](Database/Scripts/02_BaslangicVerileri.sql)
+3. [Database/StoredProcedures/01_KullaniciVeKategoriSP.sql](Database/StoredProcedures/01_KullaniciVeKategoriSP.sql)
+4. [Database/StoredProcedures/02_IlanVeFotografSP.sql](Database/StoredProcedures/02_IlanVeFotografSP.sql)
+5. [Database/StoredProcedures/03_TeklifVeEslesmeSP.sql](Database/StoredProcedures/03_TeklifVeEslesmeSP.sql)
+6. [Database/StoredProcedures/04_SiparisMesajVeSosyalSP.sql](Database/StoredProcedures/04_SiparisMesajVeSosyalSP.sql)
+7. [Database/StoredProcedures/05_RaporVeYonetimSP.sql](Database/StoredProcedures/05_RaporVeYonetimSP.sql)
+8. [Database/Triggers/01_MakupazarTriggerlari.sql](Database/Triggers/01_MakupazarTriggerlari.sql)
+9. [Database/Indexes/01_PerformansIndeksleri.sql](Database/Indexes/01_PerformansIndeksleri.sql)
+
+Eski bir veritabanını güncelliyorsanız, Stored Procedure'leri yeniden çalıştırmadan önce şu idempotent geçiş betiklerini uygulayın:
+- [Database/Scripts/04_SiparisOnayVePuanlama.sql](Database/Scripts/04_SiparisOnayVePuanlama.sql)
+- [Database/Scripts/05_TeklifKarsiTeklif.sql](Database/Scripts/05_TeklifKarsiTeklif.sql)
+
+`sqlcmd` kullanırken Türkçe karakterlerin korunması için `-f 65001` (UTF-8) parametresini kullanın:
 
 ```powershell
 sqlcmd -S localhost -E -C -d MakuPazarDB -f 65001 -i "Database\Scripts\02_BaslangicVerileri.sql"
 ```
 
-`Database/Scripts/03_VTYS_ZorunluSorgular.sql` ders kapsamındaki örnek VTYS
-sorgularını (JOIN, GROUP BY, alt sorgu, view/procedure kullanımı) içerir.
+### Adım 2: Bağlantı Ayarı
 
-### 2. Bağlantı Ayarı
-
-`appsettings.json` içindeki bağlantı cümlesini kendi SQL Server kurulumunuza göre
-düzenleyin. Varsayılan ayar:
+Kök dizindeki `appsettings.json` dosyasında SQL Server bağlantı cümlesini kendi sunucunuza göre düzenleyin (örnek şablon: `appsettings.example.json`):
 
 ```json
 {
@@ -112,19 +138,14 @@ düzenleyin. Varsayılan ayar:
 }
 ```
 
-### 3. Visual Studio ile Açma
+### Adım 3: Visual Studio veya Komut Satırı ile Çalıştırma
 
-1. `C:\Users\<kullanıcı>\.gemini\antigravity\scratch\MakuPazar` klasörünü açın.
-2. **`MakuPazar.sln`** dosyasına çift tıklayın (klasörü değil, çözüm dosyasını açın).
-3. Çözüm Gezgini'nde **MakuPazar.WinForms** projesine sağ tıklayıp
-   **"Başlangıç Projesi Olarak Ayarla"** seçin.
-4. Üstteki **Başlat (F5)** düğmesiyle uygulamayı çalıştırın.
+**Visual Studio ile:**
+1. **`MakuPazar.sln`** dosyasını açın (.NET 10 SDK yüklü olmalıdır).
+2. Çözüm Gezgini'nde **`MakuPazar.WinForms`** projesine sağ tıklayıp **"Başlangıç Projesi Olarak Ayarla"** seçin.
+3. **F5** ile uygulamayı başlatın.
 
-Çözüm .NET 10 hedefler. Visual Studio'nun **.NET 10 SDK** ile birlikte kurulu olması
-gerekir (Visual Studio Installer → Değiştir → ".NET 10 SDK" bileşeni). SDK eksikse
-`dotnet --list-sdks` komutu boş döner.
-
-### 4. Komut Satırı ile Çalıştırma
+**Komut satırı (.NET CLI) ile:**
 
 ```powershell
 dotnet build MakuPazar.sln
@@ -132,29 +153,23 @@ dotnet test Tests\MakuPazar.Tests.csproj
 dotnet run --project Forms\MakuPazar.WinForms.csproj
 ```
 
-## Kullanım Akışı
+---
 
-1. Giriş ekranında **öğrenci numarası** ve şifre ile oturum açın.
-2. İlk kullanımda demo öğrenci oluşturmak için **Demo Öğrenci Kaydı** sekmesini kullanın.
-3. Ana sayfadaki arama kutusu ve filtrelerle ilanları bulun.
-4. **＋ İlan Ver** ile satılık veya ihtiyaç ilanı oluşturun.
-5. İlan detayından favoriye ekleyin, satıcıya mesaj gönderin veya teklif iletin.
-6. **Mesajlar** ve **Siparişlerim** ekranlarından görüşmeleri ve teslim sürecini yönetin.
-7. **Profilim** ekranında aktif ve geçmiş ilanlarınızı görüntüleyin; profil fotoğrafınızı güncelleyin.
+## 6. Birim ve Bütünleştirme Testleri
 
-## Testler
+[Tests/TemelTestleri.cs](Tests/TemelTestleri.cs) dosyasında **xUnit** kullanılarak yazılmış testler yer alır:
+- PBKDF2-SHA256 şifre özetleme ve doğrulama testi
+- `appsettings.json` yapılandırma okuma testi
+- SQL Server bağlantısı ve kategori listeleme testi
+- Öğrenci numarası olmadan kayıt reddini denetleyen iş kuralı testi
+- Uçtan uca öğrenci kayıt, giriş, profil güncelleme ve test verisi temizleme testi
 
-`Tests/TemelTestleri.cs` içinde şifre hashleme, yapılandırma yükleme ve veritabanı
-bağlantısı gibi temel akışları doğrulayan xUnit testleri bulunur:
+---
 
-```powershell
-dotnet test Tests\MakuPazar.Tests.csproj
-```
+## 7. Kullanılan Teknolojiler
 
-## Teknolojiler
-
-- .NET 10 / C# 13
-- Windows Forms (koyu tema, özel çizimli kontroller, animasyonlar)
-- SQL Server + T-SQL Stored Procedure, Trigger ve Index
-- ADO.NET (`Microsoft.Data.SqlClient`)
-- xUnit
+- **.NET 10 / C#** — Çekirdek kütüphane ve masaüstü uygulama altyapısı
+- **Windows Forms** — Özel çizimli koyu/modern tema bileşenleri ve gömülebilir `UserControl` mimarisi
+- **Microsoft SQL Server (T-SQL)** — 3NF tablolar, kısıtlamalar, Stored Procedure, Trigger ve Covering Index yapıları
+- **ADO.NET (`Microsoft.Data.SqlClient`)** — Parametreli komutlar ve atomik Transaction yönetimi
+- **xUnit** — Birim ve veritabanı bütünleştirme testleri

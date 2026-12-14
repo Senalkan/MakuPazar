@@ -64,6 +64,14 @@ public sealed class NeonBosDurum : Control
 
         _zamanlayici = new Timer { Interval = 33 };
         _zamanlayici.Tick += (_, _) => ZamanAdimi();
+        TemaRenkleri.TemaDegisti += TemaDegisti_Yakala;
+    }
+
+    private void TemaDegisti_Yakala(object? sender, EventArgs e)
+    {
+        if (IsDisposed) return;
+        _parcaciklar.Clear();
+        Invalidate();
     }
 
     protected override void OnVisibleChanged(EventArgs e)
@@ -83,6 +91,7 @@ public sealed class NeonBosDurum : Control
     {
         if (disposing)
         {
+            TemaRenkleri.TemaDegisti -= TemaDegisti_Yakala;
             _zamanlayici.Stop();
             _zamanlayici.Dispose();
         }

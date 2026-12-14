@@ -4,9 +4,10 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 -- ============================================================================
--- MaküPazar - Başlangıç Kategori Verileri
--- Kategoriler, Dolap / Sahibinden gibi ikinci el platformlarının
--- kampüs kullanımına uyarlanmış başlıklarıyla tanımlanır.
+-- MaküPazar - Başlangıç Kategori Verileri (Seed Script)
+-- İdempotent Yapı: IF NOT EXISTS / UPDATE kontrolleri sayesinde hata vermeden
+-- birden fazla kez güvenle çalıştırılabilir.
+-- Kategoriler, kampüs ikinci el kullanımına uygun başlıklarla tanımlanır.
 -- Not: İlanlar tablosuna başlangıçta sahte ilan eklenmez (ana sayfa boş açılır).
 -- ============================================================================
 

@@ -7,10 +7,12 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 04. Siparisler, Mesajlar, Favoriler, Degerlendirmeler ve Bildirimler SP'leri
+-- 04. Siparişler, Mesajlar, Favoriler, Değerlendirmeler ve Bildirimler SP'leri
+-- VTYS Teknikleri: İki taraflı onay akışı, OUTPUT INTO ile tablo değişkenine kayıt,
+-- CTE (WITH) ile sohbet gruplama, Toggle mantığı ve tekil değerlendirme denetimi.
 -- ============================================================================
 
--- 1. Siparis Olustur (INSERT + Bildirim)
+-- 1. Sipariş Oluştur (INSERT + Alıcı ve Satıcıya Bildirim)
 CREATE OR ALTER PROCEDURE dbo.sp_SiparisOlustur
     @IlanId         INT,
     @AliciId        INT,
@@ -73,7 +75,7 @@ BEGIN
 END
 GO
 
--- 2. Siparis Onayla (Alici ve satici karsilikli onaylar; ikisi de onaylayinca durum Onaylandi olur)
+-- 2. Sipariş Onayla (Alıcı ve satıcı karşılıklı onaylar; ikisi de onaylayınca durum 'Onaylandi' olur)
 CREATE OR ALTER PROCEDURE dbo.sp_SiparisOnayla
     @SiparisId   INT,
     @KullaniciId INT,
@@ -209,7 +211,7 @@ BEGIN
 END
 GO
 
--- 3. Siparis Durumu Guncelle (Iptal / Teslim Al; onay icin sp_SiparisOnayla kullanilir)
+-- 3. Sipariş Durumu Güncelle (İptal / Teslim Al; karşılıklı onay için sp_SiparisOnayla kullanılır)
 CREATE OR ALTER PROCEDURE dbo.sp_SiparisDurumGuncelle
     @SiparisId    INT,
     @IslemYapanId INT,
@@ -302,7 +304,8 @@ BEGIN
 END
 GO
 
--- 4. Kullanici Siparislerini Listele (SELECT + 15 gunluk otomatik onay)
+-- 4. Kullanıcı Siparişlerini Listele (SELECT + 15 Günlük Otomatik Onay Kontrolü)
+--    UPDATE ... OUTPUT ... INTO @Otomatik yapısı ile güncellenen siparişler yakalanıp bildirim üretilir.
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciSiparisleriniGetir
     @KullaniciId INT
 AS
@@ -383,7 +386,7 @@ BEGIN
 END
 GO
 
--- 4. Mesaj Gonder (INSERT + Bildirim)
+-- 5. Mesaj Gönder (INSERT + Alıcıya Bildirim)
 CREATE OR ALTER PROCEDURE dbo.sp_MesajGonder
     @GonderenId   INT,
     @AliciId      INT,
@@ -419,7 +422,7 @@ BEGIN
 END
 GO
 
--- 5. Sohbet Kisilerini Getir (SELECT - son mesaj ve okunmamis sayisi)
+-- 6. Sohbet Kişilerini Getir (CTE / WITH + GROUP BY + SUM ile Okunmamış Sayısı Hesaplama)
 CREATE OR ALTER PROCEDURE dbo.sp_SohbetKisileriniGetir
     @KullaniciId INT
 AS
@@ -457,7 +460,7 @@ BEGIN
 END
 GO
 
--- 6. Iki Kullanici Arasindaki Mesaj Gecmisini Getir ve Okundu Isaretle (SELECT + UPDATE)
+-- 7. İki Kullanıcı Arasındaki Mesaj Geçmişini Getir ve Karşıdan Gelenleri Okundu İşaretle (UPDATE + SELECT)
 CREATE OR ALTER PROCEDURE dbo.sp_MesajGecmisiniGetir
     @KullaniciId    INT,
     @KarsiTarafId   INT
@@ -492,7 +495,7 @@ BEGIN
 END
 GO
 
--- 7. Favorilere Ekle / Cikar (Toggle - INSERT / DELETE)
+-- 8. Favorilere Ekle / Çıkar (Toggle Mantığı - Varsa DELETE, Yoksa INSERT)
 CREATE OR ALTER PROCEDURE dbo.sp_FavoriEkleCikar
     @KullaniciId INT,
     @IlanId      INT,
@@ -514,7 +517,7 @@ BEGIN
 END
 GO
 
--- 8. Favorileri Listele (SELECT)
+-- 9. Kullanıcının Favori İlanlarını Listele (SELECT + INNER JOIN + OUTER APPLY)
 CREATE OR ALTER PROCEDURE dbo.sp_FavorileriListele
     @KullaniciId INT
 AS
@@ -558,7 +561,7 @@ BEGIN
 END
 GO
 
--- 9. Kullanici Degerlendirmesi Ekle (Sadece alici saticiyi puanlar)
+-- 10. Değerlendirme Ekle (Yalnızca tamamlanan siparişte alıcı satıcıyı 1–5 yıldızla puanlar)
 CREATE OR ALTER PROCEDURE dbo.sp_DegerlendirmeEkle
     @SiparisId       INT,
     @DegerlendirenId INT,
@@ -614,7 +617,7 @@ BEGIN
 END
 GO
 
--- 10. Kullanicinin Aldigi Degerlendirmeleri Getir (SELECT)
+-- 11. Kullanıcının Aldığı Değerlendirmeleri Listele (SELECT)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciDegerlendirmeleriniGetir
     @KullaniciId INT
 AS
@@ -636,7 +639,7 @@ BEGIN
 END
 GO
 
--- 11. Bildirimleri Getir ve Okundu Isaretle
+-- 12. Bildirimleri Getir (Okunmamışlar Üstte) ve Okundu İşaretle
 CREATE OR ALTER PROCEDURE dbo.sp_BildirimleriGetir
     @KullaniciId INT
 AS

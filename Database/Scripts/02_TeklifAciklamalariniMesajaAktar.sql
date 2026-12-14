@@ -7,10 +7,12 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- Teklif aciklamalarinin mesaj kutusuna geri doldurulmasi
--- Mesaj kutusu ozelligi eklenmeden once olusturulan tekliflerin aciklamalari
--- Mesajlar tablosunda yoktu. Bu betik, kendisine ait mesaj kaydi bulunmayan
--- her teklif icin bir mesaj olusturur (tekrar calistirilabilir).
+-- Teklif Açıklamalarının Mesaj Kutusuna Geri Doldurulması (Backfill Betiği)
+-- Açıklama: Mesaj kutusu entegrasyonu eklenmeden önce oluşturulan eski tekliflerin
+-- açıklamalarını dbo.Mesajlar tablosuna aktarır.
+-- Kullanılan Teknikler: INNER JOIN (ilgili ilanın sahibini bulmak için),
+-- FORMAT/COALESCE (biçimli metin üretimi) ve NOT EXISTS (mükerrer kaydı önleyen
+-- idempotent kontrol).
 -- ============================================================================
 
 INSERT INTO dbo.Mesajlar (GonderenId, AliciId, IlanId, Icerik, GonderimTarihi)

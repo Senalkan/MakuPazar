@@ -7,10 +7,12 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 03. Teklifler, Karsi Teklifler ve Otomatik Ilan Eslestirme SP'leri
+-- 03. Teklifler, Karşı Teklifler ve Akıllı İlan Eşleştirme Stored Procedure'leri
+-- VTYS Teknikleri: Çoklu INNER/LEFT JOIN, durum makinesi kontrolleri,
+-- rakip tekliflerin toplu güncellenmesi ve STRING_SPLIT tabanlı kelime eşleştirme.
 -- ============================================================================
 
--- 1. Teklif / Satin Alma Talebi Gonder (INSERT + Bildirim)
+-- 1. Teklif / Satın Alma Talebi Gönder (INSERT + Mesaj ve Bildirim Oluşturma)
 CREATE OR ALTER PROCEDURE dbo.sp_TeklifGonder
     @IlanId         INT,
     @TeklifVerenId  INT,
@@ -89,7 +91,7 @@ BEGIN
 
     SET @YeniTeklifId = CAST(SCOPE_IDENTITY() AS INT);
 
-    -- Teklif ayni zamanda mesaj kutusuna duser; boylece taraflar teklif uzerinden sohbet edebilir.
+    -- Teklif açıklaması aynı zamanda dbo.Mesajlar tablosuna eklenir; böylece taraflar sohbetten devam edebilir.
     INSERT INTO dbo.Mesajlar (GonderenId, AliciId, IlanId, Icerik)
     VALUES
     (
@@ -126,7 +128,7 @@ BEGIN
 END
 GO
 
--- 2. Bir Ilana Gelen Teklifleri Listele (SELECT)
+-- 2. Bir İlana Gelen Teklifleri Listele (SELECT + Çoklu JOIN)
 CREATE OR ALTER PROCEDURE dbo.sp_IlanTeklifleriniGetir
     @IlanId INT
 AS
@@ -162,7 +164,7 @@ BEGIN
 END
 GO
 
--- 3. Kullanicinin Gonderdigi ve Aldigi Teklifleri Listele (SELECT)
+-- 3. Kullanıcının Gönderdiği ve Aldığı Teklifleri Listele (SELECT)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciTeklifleriniGetir
     @KullaniciId INT
 AS
@@ -201,8 +203,9 @@ BEGIN
 END
 GO
 
--- 4. Teklifi Kabul Et veya Reddet (UPDATE + Bildirim)
---    Kabul edilirse SATIS ilanlarinda otomatik siparis olusturulur.
+-- 4. Teklifi Kabul Et veya Reddet (UPDATE + Otomatik Sipariş ve Bildirim)
+--    Kabul edildiğinde aynı ilandaki diğer bekleyen teklifler reddedilir ve
+--    anlaşılan tutar üzerinden otomatik onaylı sipariş kaydı oluşturulur.
 CREATE OR ALTER PROCEDURE dbo.sp_TeklifYanitla
     @TeklifId     INT,
     @IslemYapanId INT,
@@ -299,7 +302,7 @@ BEGIN
         SET Durum = N'Reddedildi', YanitTarihi = SYSDATETIME()
         WHERE IlanId = @IlanId AND TeklifId <> @TeklifId AND Durum = N'Beklemede';
 
-        -- SATIS ilaninda teklif veren alici, IHTIYAC ilaninda ise ihtiyac sahibi alicidir.
+        -- SATIS ilanında teklif veren alıcıdır; IHTIYAC ilanında ise ilanı açan kullanıcı alıcıdır.
         DECLARE @AliciId  INT = CASE WHEN @IlanTuru = N'SATIS' THEN @TeklifVerenId ELSE @IlanSahibiId END;
         DECLARE @SaticiId INT = CASE WHEN @IlanTuru = N'SATIS' THEN @IlanSahibiId ELSE @TeklifVerenId END;
 
@@ -361,7 +364,8 @@ BEGIN
 END
 GO
 
--- 5. Karsi Teklif Ver (farkli fiyatla geri teklif)
+-- 5. Karşı Teklif Ver (Farklı Tutarla Pazarlık Turu)
+--    SonTeklifVerenId kontrolü sayesinde aynı kullanıcının üst üste teklif vermesi engellenir.
 CREATE OR ALTER PROCEDURE dbo.sp_TeklifKarsiTeklif
     @TeklifId     INT,
     @IslemYapanId INT,
@@ -441,7 +445,7 @@ BEGIN
     DECLARE @BildirimKullaniciId INT =
         CASE WHEN @IslemYapanId = @IlanSahibiId THEN @TeklifVerenId ELSE @IlanSahibiId END;
 
-    -- Karsi teklif de mesaj kutusuna duser.
+    -- Karşı teklif de otomatik olarak mesaj kutusuna kayıt olarak düşer.
     INSERT INTO dbo.Mesajlar (GonderenId, AliciId, IlanId, Icerik)
     VALUES
     (
@@ -467,7 +471,8 @@ BEGIN
 END
 GO
 
--- 6. Akilli Ilan Eslestirme (SATIS <-> IHTIYAC kategori, baslik ve fiyat/butce uyumu)
+-- 6. Akıllı İlan Eşleştirme (SATIS <-> IHTIYAC: Kategori, Fiyat/Bütçe ve Başlık Uyumu)
+--    İhtiyaç ilanı ile bütçeye uygun satış ilanlarını INNER JOIN ve STRING_SPLIT ile eşleştirir.
 CREATE OR ALTER PROCEDURE dbo.sp_IlanEslesmeleriniBul
     @KullaniciId INT = NULL
 AS

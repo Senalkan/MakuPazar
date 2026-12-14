@@ -3,8 +3,9 @@ using Microsoft.Data.SqlClient;
 namespace MakuPazar.Core.Services;
 
 /// <summary>
-/// Uygulama genelinde kullanılan basit hata günlüğü. Teknik ayrıntılar dosyaya yazılır,
-/// kullanıcıya yalnızca anlaşılır ve güvenli mesajlar gösterilir.
+/// Uygulama genelinde kullanılan merkezi hata günlüğü (Logging) yardımcısı.
+/// Altyapı hatalarının teknik ayrıntıları yerel günlük dosyasına yazılırken,
+/// kullanıcı arayüzüne yalnızca anlaşılır ve güvenli mesajlar döndürülür.
 /// </summary>
 public static class HataGunlugu
 {

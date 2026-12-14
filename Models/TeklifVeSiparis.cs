@@ -1,5 +1,8 @@
 namespace MakuPazar.Core.Models;
 
+/// <summary>
+/// Teklif ve pazarlık sürecinin olası durumlarını tanımlayan sabit değerler.
+/// </summary>
 public static class TeklifDurumlari
 {
     public const string Beklemede = "Beklemede";
@@ -8,6 +11,9 @@ public static class TeklifDurumlari
     public const string IptalEdildi = "IptalEdildi";
 }
 
+/// <summary>
+/// Kampüs içi elden teslim sipariş yaşam döngüsü durumları.
+/// </summary>
 public static class SiparisDurumlari
 {
     public const string Beklemede = "Beklemede";
@@ -16,6 +22,10 @@ public static class SiparisDurumlari
     public const string IptalEdildi = "IptalEdildi";
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Teklifler</c> tablosuna karşılık gelen alan varlığı.
+/// İlanlara gelen ilk tekliflerin yanı sıra karşılıklı pazarlık (karşı teklif) bilgilerini taşır.
+/// </summary>
 public sealed class Teklif
 {
     public int TeklifId { get; set; }
@@ -34,14 +44,14 @@ public sealed class Teklif
     public DateTime OlusturmaTarihi { get; set; }
     public DateTime? YanitTarihi { get; set; }
 
-    // Karsi teklif akisi
+    // Karşı teklif akışı alanları
     public int? SonTeklifVerenId { get; set; }
     public string? SonTeklifVerenAdSoyad { get; set; }
     public string? TeslimNoktasi { get; set; }
     public int KarsiTeklifSayisi { get; set; }
     public int? OlusturulanSiparisId { get; set; }
 
-    // Sinif diyagrami ve gezinim iliskileri
+    // Sınıf diyagramı ve ilişkisel gezinim (navigation) özellikleri
     public Ilan? Ilan { get; set; }
     public Ilan? SunulanIlan { get; set; }
     public Kullanici? TeklifVeren { get; set; }
@@ -51,6 +61,9 @@ public sealed class Teklif
         (SonTeklifVerenId ?? TeklifVerenId) == kullaniciId;
 }
 
+/// <summary>
+/// Yeni bir fiyat teklifi veya satın alma talebi göndermek için kullanılan DTO.
+/// </summary>
 public sealed class TeklifGonderIstegi
 {
     public int IlanId { get; set; }
@@ -61,6 +74,10 @@ public sealed class TeklifGonderIstegi
     public string? TeslimNoktasi { get; set; }
 }
 
+/// <summary>
+/// İhtiyaç ilanları ile satış ilanları arasındaki akıllı eşleşme sonucunu taşıyan DTO.
+/// <c>sp_IlanEslesmeleriniBul</c> yordamından dönen kayıtları temsil eder.
+/// </summary>
 public sealed class IlanEslesme
 {
     public int IhtiyacIlanId { get; set; }
@@ -76,6 +93,10 @@ public sealed class IlanEslesme
     public string KategoriAdi { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Siparisler</c> tablosuna karşılık gelen alan varlığı.
+/// Kampüs içi elden teslim sürecini, karşılıklı onay durumunu ve 15 günlük otomatik onayı takip eder.
+/// </summary>
 public sealed class Siparis
 {
     public int SiparisId { get; set; }
@@ -92,7 +113,7 @@ public sealed class Siparis
     public DateTime? TamamlanmaTarihi { get; set; }
     public bool DegerlendirildiMi { get; set; }
 
-    // Karsilikli onay akisi
+    // Karşılıklı onay ve 15 gün otomatik onay akışı alanları
     public bool AliciOnayladiMi { get; set; }
     public bool SaticiOnayladiMi { get; set; }
     public bool OtomatikOnaylandiMi { get; set; }
@@ -100,10 +121,11 @@ public sealed class Siparis
     public DateTime? SaticiOnayTarihi { get; set; }
     public DateTime? OnaySonTarihi { get; set; }
 
-    // Sinif diyagrami ve gezinim iliskileri
+    // Sınıf diyagramı ve ilişkisel gezinim (navigation) özellikleri
     public Ilan? Ilan { get; set; }
     public Kullanici? Alici { get; set; }
     public Kullanici? Satici { get; set; }
 
+    /// <summary>Hem alıcının hem satıcının siparişi onaylayıp onaylamadığını döndürür.</summary>
     public bool KarsilikliOnaylandiMi => AliciOnayladiMi && SaticiOnayladiMi;
 }

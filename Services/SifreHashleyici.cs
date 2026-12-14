@@ -3,7 +3,9 @@ using System.Security.Cryptography;
 namespace MakuPazar.Core.Services;
 
 /// <summary>
-/// Sifreleri tuzlanmis PBKDF2-SHA256 ile guvenli sekilde hashler ve dogrular.
+/// Kullanıcı şifrelerini rastgele tuzlanmış (salted) PBKDF2-SHA256 algoritmasıyla
+/// tek yönlü özetler (hash) ve sabit zamanlı karşılaştırmayla doğrular.
+/// Böylece şifreler veritabanında hiçbir zaman düz metin olarak saklanmaz.
 /// </summary>
 public static class SifreHashleyici
 {
@@ -12,6 +14,7 @@ public static class SifreHashleyici
     private const int IterasyonSayisi = 100_000;
     private const string OnEk = "PBKDF2";
 
+    /// <summary>Verilen düz metin şifre için rastgele tuz üreterek PBKDF2-SHA256 özeti oluşturur.</summary>
     public static string HashOlustur(string sifre)
     {
         if (string.IsNullOrWhiteSpace(sifre))
@@ -28,6 +31,7 @@ public static class SifreHashleyici
         return $"{OnEk}${IterasyonSayisi}${Convert.ToBase64String(tuz)}${Convert.ToBase64String(hash)}";
     }
 
+    /// <summary>Girilen şifreyi kayıtlı tuz ve iterasyon bilgisiyle yeniden özetleyerek doğrular.</summary>
     public static bool Dogrula(string sifre, string kayitliHash)
     {
         if (string.IsNullOrEmpty(sifre) || string.IsNullOrWhiteSpace(kayitliHash))

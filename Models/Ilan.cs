@@ -1,11 +1,18 @@
 namespace MakuPazar.Core.Models;
 
+/// <summary>
+/// İlan türlerini tanımlayan sabit değerler.
+/// Veritabanındaki <c>Ilanlar.IlanTuru</c> sütununun CHECK kısıtlamasıyla birebir eşleşir.
+/// </summary>
 public static class IlanTurleri
 {
     public const string Satis = "SATIS";
     public const string Ihtiyac = "IHTIYAC";
 }
 
+/// <summary>
+/// İkinci el ürünlerin kullanım durumunu tanımlayan sabitler ve kullanıcı arayüzü etiketleri.
+/// </summary>
 public static class UrunDurumlari
 {
     public const string Sifir = "Sifir";
@@ -13,6 +20,7 @@ public static class UrunDurumlari
     public const string Iyi = "Iyi";
     public const string Orta = "Orta";
 
+    /// <summary>Veritabanı kodunu ekranda gösterilecek Türkçe etikete dönüştürür.</summary>
     public static string EtiketGetir(string? kod) => kod switch
     {
         Sifir => "Sıfır",
@@ -23,6 +31,9 @@ public static class UrunDurumlari
     };
 }
 
+/// <summary>
+/// İlanın yaşam döngüsü durumlarını tanımlayan sabit değerler.
+/// </summary>
 public static class IlanDurumlari
 {
     public const string Aktif = "Aktif";
@@ -31,6 +42,9 @@ public static class IlanDurumlari
     public const string Kaldirildi = "Kaldirildi";
 }
 
+/// <summary>
+/// Ana sayfa listelemelerinde kullanılan sıralama seçenekleri.
+/// </summary>
 public static class IlanSiralamalari
 {
     public const string Rastgele = "Rastgele";
@@ -41,6 +55,11 @@ public static class IlanSiralamalari
     public const string EnCokGoruntulenen = "EnCokGoruntulenen";
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Ilanlar</c> tablosuna karşılık gelen alan varlığı (Entity).
+/// Hem satış (<c>SATIS</c>) hem ihtiyaç (<c>IHTIYAC</c>) ilanlarını tek modelde temsil eder;
+/// JOIN sorgularından gelen satıcı, kategori ve kapak fotoğrafı özet alanlarını da taşır.
+/// </summary>
 public sealed class Ilan
 {
     public int IlanId { get; set; }
@@ -62,13 +81,19 @@ public sealed class Ilan
     public DateTime? GuncellemeTarihi { get; set; }
     public string? KapakFotoYolu { get; set; }
     public bool FavorideMi { get; set; }
+
+    // İlişkisel gezinim (navigation) özellikleri
     public Kullanici? Kullanici { get; set; }
     public Kategori? Kategori { get; set; }
     public List<IlanFotografi> Fotograflar { get; set; } = new();
 
+    /// <summary>Satış ilanında fiyatı, ihtiyaç ilanında maksimum bütçeyi döndürür.</summary>
     public decimal GosterilenTutar => Fiyat ?? MaksimumButce ?? 0m;
 }
 
+/// <summary>
+/// <c>dbo.IlanFotograflari</c> tablosuna karşılık gelen çoklu ilan görseli varlığı.
+/// </summary>
 public sealed class IlanFotografi
 {
     public int FotoId { get; set; }
@@ -78,6 +103,9 @@ public sealed class IlanFotografi
     public DateTime YuklenmeTarihi { get; set; }
 }
 
+/// <summary>
+/// İlan arama ve filtreleme ekranından gelen kriterleri <c>sp_IlanlariFiltrele</c> yordamına taşıyan DTO.
+/// </summary>
 public sealed class IlanFiltreIstegi
 {
     public string? AramaMetni { get; set; }
@@ -90,6 +118,9 @@ public sealed class IlanFiltreIstegi
     public int? AktifKullaniciId { get; set; }
 }
 
+/// <summary>
+/// Yeni satış veya ihtiyaç ilanı oluşturma isteğini taşıyan veri transfer nesnesi (DTO).
+/// </summary>
 public sealed class IlanOlusturIstegi
 {
     public int KullaniciId { get; set; }
@@ -103,6 +134,9 @@ public sealed class IlanOlusturIstegi
     public string? FotoYolu { get; set; }
 }
 
+/// <summary>
+/// Mevcut bir ilanı güncelleme isteğini taşıyan veri transfer nesnesi (DTO).
+/// </summary>
 public sealed class IlanGuncelleIstegi
 {
     public int IlanId { get; set; }

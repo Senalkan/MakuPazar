@@ -7,13 +7,20 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- MaküPazar - Trigger Yapilari
--- 1. trg_SiparisTamamlandi_IlanSatildiYap:
---    Siparis Durum = 'Tamamlandi' oldugunda ilgili ilani otomatik 'Satildi' yapar
---    ve alici ile saticiya sistem bildirimi ekler.
--- 2. trg_IlanEklendi_OtomatikEslesmeBildirimi:
---    Yeni aktif ilan acildiginda karsi turde (SATIS <-> IHTIYAC) fiyat/butce
---    ve kategori kriterine uyan kullanicilara otomatik eslesme bildirimi olusturur.
+-- MaküPazar - T-SQL Trigger (Tetikleyici) Yapıları
+-- VTYS Mantığı:
+--   SQL Server DML trigger'ları işlem sırasında iki sanal (pseudo) tablo üretir:
+--   - inserted: INSERT/UPDATE sonrası yeni satır değerlerini tutar.
+--   - deleted : DELETE/UPDATE öncesi eski satır değerlerini tutar.
+--
+-- 1. trg_SiparisTamamlandi_IlanSatildiYap (AFTER UPDATE ON dbo.Siparisler):
+--    Durum sütunu 'Tamamlandi' değerine geçtiğinde (inserted vs deleted farkı)
+--    ilgili ilanı otomatik kapatır (SATIS -> 'Satildi', IHTIYAC -> 'Pasif'),
+--    varsa alıcının eşleşen ihtiyaç ilanını kapatır ve taraflara bildirim ekler.
+-- 2. trg_IlanEklendi_OtomatikEslesmeBildirimi (AFTER INSERT ON dbo.Ilanlar):
+--    Yeni aktif ilan açıldığında inserted sanal tablosu üzerinden karşı türde
+--    (SATIS <-> IHTIYAC) kategori ve fiyat/bütçe uyumuna sahip kullanıcılara
+--    otomatik eşleşme bildirimi üretir.
 -- ============================================================================
 
 CREATE OR ALTER TRIGGER dbo.trg_SiparisTamamlandi_IlanSatildiYap
@@ -23,11 +30,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    -- Durum sütunu güncellenmediyse trigger gereksiz yere çalışmadan erken çıkar.
     IF NOT UPDATE(Durum)
         RETURN;
 
-    -- Yalnizca yeni durumu 'Tamamlandi' olan siparislerin ilanlarini kapat.
-    -- Satis ilani 'Satildi' olurken, karsilanan ihtiyac ilani 'Pasif' olur.
+    -- Yalnızca eski durumu 'Tamamlandi' olmayıp yeni durumu 'Tamamlandi' olan satırlar
+    -- (inserted ve deleted sanal tablolarının birleştirilmesiyle) tespit edilir.
+    -- Satış ilanı 'Satildi' olurken, karşılanan ihtiyaç ilanı 'Pasif' yapılır.
     UPDATE i
     SET
         i.IlanDurumu       = CASE WHEN i.IlanTuru = N'IHTIYAC' THEN N'Pasif' ELSE N'Satildi' END,
@@ -38,8 +47,8 @@ BEGIN
     WHERE ins.Durum = N'Tamamlandi'
       AND del.Durum <> N'Tamamlandi';
 
-    -- Alim satis ilani uzerinden tamamlanan sipariste, alicinin eslesen aktif
-    -- ihtiyac ilanlari da kapatilir (ihtiyac karsilandi).
+    -- Satış ilanı üzerinden tamamlanan siparişte, alıcının aynı kategorideki
+    -- bütçesi yeten aktif ihtiyaç ilanları da otomatik 'Pasif' yapılır.
     UPDATE iht
     SET
         iht.IlanDurumu       = N'Pasif',
@@ -55,7 +64,7 @@ BEGIN
       AND iht.MaksimumButce >= ins.AnlasilanTutar
       AND iht.IlanId <> ins.IlanId;
 
-    -- Alici ve saticiya bilgilendirme olustur
+    -- Alıcıya teslim ve puanlama bildirimi ekle (inserted -> yeni sipariş bilgileri)
     INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
     SELECT
         ins.AliciId,
@@ -68,7 +77,7 @@ BEGIN
     WHERE ins.Durum = N'Tamamlandi'
       AND del.Durum <> N'Tamamlandi';
 
-    -- Saticiya satis bilgisi: urun satildi, alici kendisini puanlayabilir
+    -- Satıcıya satış tamamlandı bildirimi ekle
     INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
     SELECT
         ins.SaticiId,
@@ -90,7 +99,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Yeni eklenen SATIS ilani icin uygun IHTIYAC sahiplerine bildirim gonder
+    -- Yeni eklenen SATIS ilanı için bütçesi uygun IHTIYAC sahiplerine eşleşme bildirimi gönder
     INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
     SELECT DISTINCT
         ihtiyac.KullaniciId,
@@ -107,7 +116,7 @@ BEGIN
     WHERE ins.IlanTuru = N'SATIS'
       AND ins.IlanDurumu = N'Aktif';
 
-    -- Yeni eklenen IHTIYAC ilani icin uygun SATIS sahiplerine bildirim gonder
+    -- Yeni eklenen IHTIYAC ilanı için fiyatı bütçeye uyan SATIS sahiplerine bildirim gönder
     INSERT INTO dbo.Bildirimler (KullaniciId, Baslik, Mesaj, BildirimTuru)
     SELECT DISTINCT
         satis.KullaniciId,

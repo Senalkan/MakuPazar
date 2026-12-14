@@ -3,15 +3,47 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Forms", "Forms", "{5D4ABE75-A633-7578-A6F0-BB88D48E78A4}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1 - Arayuz Katmani (Sayfalar ve Formlar)", "1 - Arayuz Katmani (Sayfalar ve Formlar)", "{5D4ABE75-A633-7578-A6F0-BB88D48E78A4}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MakuPazar.WinForms", "Forms\MakuPazar.WinForms.csproj", "{C1DB5A9F-FD9D-4A2F-B6FF-FC2F8DF42018}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Core", "Core", "{FBF56CC3-7AE6-AD2D-3F14-7F97FD322CD6}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2 - Is ve Veri Katmani (Modeller, Servisler, SQL)", "2 - Is ve Veri Katmani (Modeller, Servisler, SQL)", "{FBF56CC3-7AE6-AD2D-3F14-7F97FD322CD6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MakuPazar.Core", "Core\MakuPazar.Core.csproj", "{CB381C40-BABC-4247-9BCD-F52B1C81E076}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3 - Veritabani Betikleri (Tablolar, SP, Trigger, Diyagram)", "3 - Veritabani Betikleri (Tablolar, SP, Trigger, Diyagram)", "{D3B10001-4A2E-4F90-8B11-100000000001}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tablolar_ve_Kurulum", "Tablolar_ve_Kurulum", "{D3B10002-4A2E-4F90-8B11-100000000002}"
+	ProjectSection(SolutionItems) = preProject
+		Database\Scripts\01_VeritabaniOlustur.sql = Database\Scripts\01_VeritabaniOlustur.sql
+		Database\Scripts\02_BaslangicVerileri.sql = Database\Scripts\02_BaslangicVerileri.sql
+		Database\Scripts\02_TeklifAciklamalariniMesajaAktar.sql = Database\Scripts\02_TeklifAciklamalariniMesajaAktar.sql
+		Database\Scripts\03_VTYS_ZorunluSorgular.sql = Database\Scripts\03_VTYS_ZorunluSorgular.sql
+		Database\Scripts\04_SiparisOnayVePuanlama.sql = Database\Scripts\04_SiparisOnayVePuanlama.sql
+		Database\Scripts\05_TeklifKarsiTeklif.sql = Database\Scripts\05_TeklifKarsiTeklif.sql
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Stored_Procedures", "Stored_Procedures", "{D3B10003-4A2E-4F90-8B11-100000000003}"
+	ProjectSection(SolutionItems) = preProject
+		Database\StoredProcedures\01_KullaniciVeKategoriSP.sql = Database\StoredProcedures\01_KullaniciVeKategoriSP.sql
+		Database\StoredProcedures\02_IlanVeFotografSP.sql = Database\StoredProcedures\02_IlanVeFotografSP.sql
+		Database\StoredProcedures\03_TeklifVeEslesmeSP.sql = Database\StoredProcedures\03_TeklifVeEslesmeSP.sql
+		Database\StoredProcedures\04_SiparisMesajVeSosyalSP.sql = Database\StoredProcedures\04_SiparisMesajVeSosyalSP.sql
+		Database\StoredProcedures\05_RaporVeYonetimSP.sql = Database\StoredProcedures\05_RaporVeYonetimSP.sql
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Trigger_ve_Indeksler", "Trigger_ve_Indeksler", "{D3B10004-4A2E-4F90-8B11-100000000004}"
+	ProjectSection(SolutionItems) = preProject
+		Database\Triggers\01_MakupazarTriggerlari.sql = Database\Triggers\01_MakupazarTriggerlari.sql
+		Database\Indexes\01_PerformansIndeksleri.sql = Database\Indexes\01_PerformansIndeksleri.sql
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ER_Diyagrami", "ER_Diyagrami", "{D3B10005-4A2E-4F90-8B11-100000000005}"
+	ProjectSection(SolutionItems) = preProject
+		Database\ERD\MakuPazar_ERD.md = Database\ERD\MakuPazar_ERD.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4 - Birim Testler", "4 - Birim Testler", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MakuPazar.Tests", "Tests\MakuPazar.Tests.csproj", "{C0780212-FC97-4209-ACC1-AA465F087557}"
 EndProject
@@ -68,6 +100,10 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{CB381C40-BABC-4247-9BCD-F52B1C81E076} = {FBF56CC3-7AE6-AD2D-3F14-7F97FD322CD6}
 		{C1DB5A9F-FD9D-4A2F-B6FF-FC2F8DF42018} = {5D4ABE75-A633-7578-A6F0-BB88D48E78A4}
+		{D3B10002-4A2E-4F90-8B11-100000000002} = {D3B10001-4A2E-4F90-8B11-100000000001}
+		{D3B10003-4A2E-4F90-8B11-100000000003} = {D3B10001-4A2E-4F90-8B11-100000000001}
+		{D3B10004-4A2E-4F90-8B11-100000000004} = {D3B10001-4A2E-4F90-8B11-100000000001}
+		{D3B10005-4A2E-4F90-8B11-100000000005} = {D3B10001-4A2E-4F90-8B11-100000000001}
 		{C0780212-FC97-4209-ACC1-AA465F087557} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

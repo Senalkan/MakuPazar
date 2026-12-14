@@ -4,6 +4,11 @@ using Microsoft.Data.SqlClient;
 
 namespace MakuPazar.Core.DataAccess;
 
+/// <summary>
+/// <c>dbo.Ilanlar</c> ve <c>dbo.IlanFotograflari</c> tabloları için ADO.NET veri erişim sınıfı.
+/// İlan oluşturma, güncelleme, silme, filtreleme, detay okuma ve rapor sorgularını
+/// Stored Procedure ve Transaction yapılarıyla güvenli şekilde çalıştırır.
+/// </summary>
 public sealed class IlanDeposu
 {
     private readonly VeritabaniBaglantisi _veritabani;

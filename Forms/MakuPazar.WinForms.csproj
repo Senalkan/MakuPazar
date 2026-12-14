@@ -6,9 +6,40 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <RootNamespace>MakuPazar.WinForms</RootNamespace>
     <AssemblyName>MakuPazar.WinForms</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\*.cs" Link="1_Sayfalar_ve_Listeler (Ana Ekranlar)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="AnaForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="GirisForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="IlanDetayForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="IlanDuzenleForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="SaticiProfilForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DegerlendirmeForm.cs" Link="2_Acilan_Pencereler (Giris ve Detay Formlari)\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="UI\*.cs" Link="3_Tema_ve_Gorsel_Bilesenler\%(Filename)%(Extension)">
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Core\MakuPazar.Core.csproj" />

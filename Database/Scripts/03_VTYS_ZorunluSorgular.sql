@@ -1,12 +1,16 @@
 ﻿-- ============================================================================
--- MaküPazar - VTYS Dersi Icin Zorunlu SQL Sorgulari Derlemesi
--- (Uygulamada Stored Procedure'ler icinde birebir kullanilmaktadir)
+-- MaküPazar - VTYS Dersi İçin Zorunlu SQL Sorguları Derlemesi
+-- Not: Bu sorgular yalnızca örnek değildir; uygulamadaki Stored Procedure'lerin
+-- (sp_EnPahaliUrunGetir, sp_EnCokSatanOgrenciler, sp_KategoriBazliIstatistikler)
+-- içerisinde doğrudan çalıştırılmaktadır.
 -- ============================================================================
 
 USE MakuPazarDB;
 GO
 
--- 1. En Pahali Aktif Satis Urunu (Subquery + MAX + INNER JOIN)
+-- 1. En Pahalı Aktif Satış Ürünü
+--    Teknikler: Alt Sorgu (Subquery) + MAX() kümeleme fonksiyonu + çoklu INNER JOIN
+--    Amaç: En yüksek fiyata sahip aktif satış ilanını kategori ve satıcı adıyla birlikte bulmak.
 SELECT
     i.IlanId,
     i.Baslik,
@@ -25,7 +29,10 @@ WHERE i.IlanTuru = N'SATIS'
   );
 GO
 
--- 2. En Cok Satis Yapan Ogrenciler (INNER JOIN, LEFT JOIN, GROUP BY, HAVING, ORDER BY, COUNT, AVG)
+-- 2. En Çok Satış Yapan Öğrenciler Sıralaması
+--    Teknikler: INNER JOIN (yalnızca tamamlanmış siparişi olan satıcılar),
+--    LEFT JOIN (değerlendirmesi olmasa bile satıcıyı kaybetmemek için),
+--    GROUP BY, HAVING (satış sayısı >= 1 filtresi), ORDER BY, COUNT(DISTINCT), AVG() + COALESCE.
 SELECT
     u.KullaniciId,
     u.AdSoyad,
@@ -43,7 +50,9 @@ HAVING COUNT(DISTINCT s.SiparisId) >= 1
 ORDER BY TamamlananSatisSayisi DESC, OrtalamaPuan DESC;
 GO
 
--- 3. Kategori Bazli Urun Istatistikleri (LEFT JOIN, GROUP BY, HAVING, COUNT, AVG, MIN, MAX)
+-- 3. Kategori Bazlı Ürün İstatistikleri
+--    Teknikler: LEFT JOIN (hiç ilanı olmayan kategorilerin de 0 ile listelenmesi için),
+--    GROUP BY, HAVING, COUNT(), AVG(), MIN(), MAX(), koşullu CASE WHEN ve COALESCE.
 SELECT
     k.KategoriAdi,
     COUNT(i.IlanId) AS ToplamIlan,

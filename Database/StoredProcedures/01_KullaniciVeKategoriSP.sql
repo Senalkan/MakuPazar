@@ -1,6 +1,10 @@
 ﻿-- ============================================================================
--- MaküPazar - Kullanıcı ve Kategori Stored Procedure Yapıları
--- Kapsam: Kullanicilar (INSERT, SELECT, UPDATE, DELETE) ve Kategoriler (SELECT, INSERT)
+-- MaküPazar - Kullanıcı ve Kategori Stored Procedure (Saklı Yordam) Yapıları
+-- Kapsam: Kullanicilar (INSERT, SELECT, UPDATE, Yumuşak Silme) ve Kategoriler
+-- VTYS Yaklaşımı:
+--   - Tüm sorgular parametreli Stored Procedure içinde tutularak SQL Injection önlenir.
+--   - RAISERROR(..., 16, 1) ile iş kuralı ihlalleri veritabanı katmanında denetlenir.
+--   - SCOPE_IDENTITY() ile yeni eklenen kaydın birincil anahtarı güvenli döndürülür.
 -- ============================================================================
 
 SET ANSI_NULLS ON;
@@ -11,7 +15,7 @@ GO
 USE MakuPazarDB;
 GO
 
--- 1. Kullanici Kayit (INSERT - Okul DB / Demo Ogrenci Tanimlama)
+-- 1. Kullanıcı Kayıt (INSERT + OUTPUT Parametresi ile SCOPE_IDENTITY() Döndürme)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciKayit
     @OgrenciNo      NVARCHAR(20),
     @DisSistemId    NVARCHAR(100) = NULL,
@@ -76,7 +80,7 @@ BEGIN
 END
 GO
 
--- 2. Kullanici Giris / Kimlik Bilgisi Getir (SELECT - E-posta veya OgrenciNo ile)
+-- 2. Kullanıcı Giriş / Kimlik Bilgisi Getir (SELECT - E-posta veya Öğrenci Numarası ile)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciGirisGetir
     @GirisBilgisi NVARCHAR(150)
 AS
@@ -102,7 +106,7 @@ BEGIN
 END
 GO
 
--- 3. Kullanici Profilini ID ile Getir (SELECT)
+-- 3. Kullanıcı Profilini ID ile Getir (SELECT - Güvenlik için SifreHash alanı hariç tutulur)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciProfilGetir
     @KullaniciId INT
 AS
@@ -126,7 +130,7 @@ BEGIN
 END
 GO
 
--- 4. Kullanici Profilini Guncelle (UPDATE)
+-- 4. Kullanıcı Profilini Güncelle (UPDATE + Öğrenci Numarası Tekillik Denetimi)
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciProfilGuncelle
     @KullaniciId    INT,
     @AdSoyad        NVARCHAR(120),
@@ -165,7 +169,9 @@ BEGIN
 END
 GO
 
--- 5. Kullaniciyi Pasife Cek / Silme CRUD (DELETE - iliskisel butunluk icin yumusak silme)
+-- 5. Kullanıcıyı Pasife Çek / Yumuşak Silme (Soft Delete)
+--    Referans bütünlüğünü (geçmiş sipariş, ilan ve mesaj kayıtlarını) korumak için
+--    fiziksel DELETE yerine AktifMi = 0 güncellemesi yapılır.
 CREATE OR ALTER PROCEDURE dbo.sp_KullaniciPasifYap
     @KullaniciId INT
 AS
@@ -178,7 +184,7 @@ BEGIN
 END
 GO
 
--- 6. Kategorileri Listele (SELECT)
+-- 6. Kategorileri Listele (SELECT + Opsiyonel Aktiflik Filtresi)
 CREATE OR ALTER PROCEDURE dbo.sp_KategorileriListele
     @SadeceAktifler BIT = 1
 AS
@@ -198,7 +204,7 @@ BEGIN
 END
 GO
 
--- 7. Yeni Kategori Ekle (INSERT)
+-- 7. Yeni Kategori Ekle (INSERT + Tekrar Eden Kategori Adı Kontrolü)
 CREATE OR ALTER PROCEDURE dbo.sp_KategoriEkle
     @KategoriAdi    NVARCHAR(80),
     @Aciklama       NVARCHAR(250) = NULL,

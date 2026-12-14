@@ -6,16 +6,8 @@ using Microsoft.Data.SqlClient;
 namespace MakuPazar.Core.Services;
 
 /// <summary>
-/// Okulun mevcut masaustu, web veya mobil uygulamasiyla kimlik/SSO entegrasyonu icin arayuz.
-/// </summary>
-public interface IDisKimlikSaglayici
-{
-    string SaglayiciAdi { get; }
-    Task<KullaniciKayitIstegi?> DisKullaniciDogrulaAsync(string disTokenVeyaOgrenciNo, CancellationToken iptal = default);
-}
-
-/// <summary>
-/// Masaustu oturumunda aktif kullaniciyi tutar; Web API senaryolarinda Stateless servis dogrudan kullanilir.
+/// Masaüstü oturumunda aktif kullanıcı durumunu (Session State) tutar;
+/// Web API senaryolarında ise durumsuz (Stateless) servisler doğrudan kullanılabilir.
 /// </summary>
 public sealed class OturumBaglami
 {
@@ -35,8 +27,8 @@ public sealed class OturumBaglami
 }
 
 /// <summary>
-/// Kullanici kayit, giris, profil ve yetkilendirme is kurallari.
-/// UI bagimliligi yoktur; WinForms ve ASP.NET Core Web API tarafindan ortak kullanilabilir.
+/// Kullanıcı kayıt, giriş, profil güncelleme ve rol bazlı yetkilendirme iş kurallarını yönetir.
+/// Arayüz (UI) bağımlılığı yoktur; WinForms, gömülü UserControl ve olası bir ASP.NET Core API tarafından ortak kullanılabilir.
 /// </summary>
 public sealed class KullaniciServisi
 {
@@ -111,31 +103,6 @@ public sealed class KullaniciServisi
         return IslemSonucu<Kullanici>.Tamam(kullanici, $"Hoş geldin, {kullanici.AdSoyad}!");
     }
 
-    /// <summary>
-    /// Okul uygulamasi icinden otomatik oturum acma (SSO / Gomulu modul entegrasyonu) icin giris noktasi.
-    /// </summary>
-    public async Task<IslemSonucu<Kullanici>> DisKimlikIleBaglanAsync(KullaniciKayitIstegi disKimlikBilgisi, CancellationToken iptal = default)
-    {
-        var anahtar = !string.IsNullOrWhiteSpace(disKimlikBilgisi.OgrenciNo)
-            ? disKimlikBilgisi.OgrenciNo.Trim()
-            : disKimlikBilgisi.Eposta.Trim();
-
-        if (string.IsNullOrWhiteSpace(anahtar))
-            return IslemSonucu<Kullanici>.Hata("Dış sistem kullanıcı kimliği eksik.");
-
-        var mevcut = await _kullaniciDeposu.GirisBilgisiGetirAsync(anahtar, iptal);
-        if (mevcut is not null)
-        {
-            mevcut.SifreHash = string.Empty;
-            return IslemSonucu<Kullanici>.Tamam(mevcut, "Okul hesabı ile oturum açıldı.");
-        }
-
-        if (string.IsNullOrWhiteSpace(disKimlikBilgisi.Sifre))
-            disKimlikBilgisi.Sifre = Guid.NewGuid().ToString("N");
-
-        return await KayitOlAsync(disKimlikBilgisi, iptal);
-    }
-
     public async Task<IslemSonucu<Kullanici>> ProfilGuncelleAsync(
         int islemYapanKullaniciId,
         string islemYapanRol,
@@ -183,7 +150,7 @@ public sealed class KullaniciServisi
 }
 
 /// <summary>
-/// Kategori okuma ve yonetim servisi.
+/// Ürün kategorilerinin okunması ve listelenmesi için iş katmanı servisi.
 /// </summary>
 public sealed class KategoriServisi
 {

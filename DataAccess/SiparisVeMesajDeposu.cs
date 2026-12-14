@@ -4,6 +4,10 @@ using Microsoft.Data.SqlClient;
 
 namespace MakuPazar.Core.DataAccess;
 
+/// <summary>
+/// Sipariş, mesajlaşma, favori, değerlendirme ve bildirim tabloları için ADO.NET veri erişim sınıfı.
+/// Karşılıklı sipariş onayı, mesaj okundu takibi ve kullanıcı puanlama Stored Procedure'lerini çalıştırır.
+/// </summary>
 public sealed class SiparisVeMesajDeposu
 {
     private readonly VeritabaniBaglantisi _veritabani;

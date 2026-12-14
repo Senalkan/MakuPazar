@@ -219,8 +219,8 @@ public sealed class MesajSiparisKontrolu : UserControl
         _lblSiparisBilgi.Text = SiparisBilgiVarsayilan;
         _lblSiparisBilgi.Dock = DockStyle.Top;
         _lblSiparisBilgi.Height = 46;
-        _lblSiparisBilgi.BackColor = TemaRenkleri.LacivertKoyu;
-        _lblSiparisBilgi.ForeColor = TemaRenkleri.MetinSoluk;
+        _lblSiparisBilgi.BackColor = TemaRenkleri.BilgiSeridiArka;
+        _lblSiparisBilgi.ForeColor = TemaRenkleri.MetinKoyu;
         _lblSiparisBilgi.Font = TemaRenkleri.KucukFont(9f);
         _lblSiparisBilgi.Padding = new Padding(12, 4, 12, 4);
         _lblSiparisBilgi.TextAlign = ContentAlignment.MiddleLeft;
@@ -297,12 +297,22 @@ public sealed class MesajSiparisKontrolu : UserControl
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         bool secili = (e.State & DrawItemState.Selected) != 0;
+        using (var disZemin = new SolidBrush(TemaRenkleri.KartArkaPlan))
+        {
+            g.FillRectangle(disZemin, e.Bounds);
+        }
+
         var alan = new Rectangle(e.Bounds.X + 2, e.Bounds.Y + 2, e.Bounds.Width - 6, e.Bounds.Height - 6);
 
         using (var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(alan, 10))
-        using (var zemin = new SolidBrush(secili ? TemaRenkleri.AcikMor : TemaRenkleri.KartArkaPlan))
+        using (var zemin = new SolidBrush(secili ? TemaRenkleri.AcikMor : TemaRenkleri.GirdiArkaPlan))
         {
             g.FillPath(zemin, yol);
+            if (secili)
+            {
+                using var seciliKalem = new Pen(TemaRenkleri.Mor, 1.3f);
+                g.DrawPath(seciliKalem, yol);
+            }
         }
 
         int cap = 32;
@@ -408,16 +418,29 @@ public sealed class MesajSiparisKontrolu : UserControl
             mesajIcerik = mesaj.Substring(bitisIdx + 2).TrimStart(' ');
         }
 
-        Color arkaPlanRengi = secili
-            ? Color.FromArgb(60, 155, 200)
-            : TemaRenkleri.GirdiArkaPlan;
-
-        using (var zemin = new SolidBrush(arkaPlanRengi))
+        using (var disZemin = new SolidBrush(TemaRenkleri.KartArkaPlan))
         {
-            g.FillRectangle(zemin, satirRect);
+            g.FillRectangle(disZemin, e.Bounds);
         }
 
-        int tarihX = satirRect.X + 6;
+        Color arkaPlanRengi = secili
+            ? TemaRenkleri.AcikMor
+            : TemaRenkleri.GirdiArkaPlan;
+
+        using (var balonYolu = YuvarlakKartPanel.YuvarlakDikdortgenYolu(satirRect, 9))
+        {
+            using var zemin = new SolidBrush(arkaPlanRengi);
+            g.FillPath(zemin, balonYolu);
+            using var kenar = new Pen(secili ? TemaRenkleri.Mor : TemaRenkleri.Kenarlik, 1f);
+            g.DrawPath(kenar, balonYolu);
+        }
+
+        using (var vurgu = new SolidBrush(e.Index % 2 == 0 ? TemaRenkleri.Mor : TemaRenkleri.VurguIkincil))
+        {
+            g.FillRectangle(vurgu, satirRect.X + 1, satirRect.Y + 6, 3, Math.Max(6, satirRect.Height - 12));
+        }
+
+        int tarihX = satirRect.X + 10;
         if (!string.IsNullOrWhiteSpace(temizTarih))
         {
             using var tarihFont = TemaRenkleri.KucukFont(8f);
@@ -433,12 +456,6 @@ public sealed class MesajSiparisKontrolu : UserControl
         using var mesajFont = TemaRenkleri.GovdeFont(9.5f);
         StringFormat sf = new StringFormat { LineAlignment = StringAlignment.Center };
         g.DrawString(mesajIcerik, mesajFont, mesajBrush, mesajRect, sf);
-    }
-
-    private bool kisiOkunmamisMu(int index)
-    {
-        if (index < 0 || index >= _kisiler.Count) return false;
-        return _kisiler[index].OkunmamisSayisi > 0;
     }
 
     private async Task KisiSecildiAsync()

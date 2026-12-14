@@ -3,13 +3,14 @@ using System.Drawing.Drawing2D;
 namespace MakuPazar.WinForms.UI;
 
 /// <summary>
-/// Neon tüp görünümlü çizim yardımcıları: geniş hale katmanları ve parlak çekirdek.
+/// Neon tüp görünümlü çizim yardımcıları: aktif temaya göre renk değiştiren hale katmanları.
+/// Pembe &amp; Yeşil temada pembe ve zümrüt yeşili parıltılar üretir.
 /// </summary>
 public static class NeonCizim
 {
-    public static readonly Color Mor = Color.FromArgb(139, 124, 255);
-    public static readonly Color Camgobegi = Color.FromArgb(34, 211, 238);
-    public static readonly Color Pembe = Color.FromArgb(244, 114, 182);
+    public static Color Mor => TemaRenkleri.AktifPalet.NeonAna;
+    public static Color Camgobegi => TemaRenkleri.AktifPalet.NeonIkincil;
+    public static Color Pembe => TemaRenkleri.AktifPalet.NeonUcuncul;
 
     /// <summary>
     /// Verilen yolu neon tüpü gibi çizer.

@@ -5,7 +5,9 @@ using Microsoft.Data.SqlClient;
 namespace MakuPazar.Core.DataAccess;
 
 /// <summary>
-/// Kullanicilar tablosu icin Stored Procedure tabanli ADO.NET veri erisim sinifi.
+/// <c>dbo.Kullanicilar</c> tablosu için Stored Procedure tabanlı ADO.NET veri erişim (Repository) sınıfı.
+/// Kayıt, kimlik doğrulama bilgisi okuma, profil güncelleme ve yumuşak silme işlemlerini
+/// SQL Server saklı yordamları üzerinden parametreli biçimde yürütür.
 /// </summary>
 public sealed class KullaniciDeposu
 {

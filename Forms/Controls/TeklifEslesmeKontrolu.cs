@@ -63,8 +63,8 @@ public sealed class TeklifEslesmeKontrolu : UserControl
         _lblTeklifBilgi.Text = "Satın alma talepleri ilan sayfasından gönderilir. Yanıtlamak için listeden bir teklif seçin.";
         _lblTeklifBilgi.Dock = DockStyle.Top;
         _lblTeklifBilgi.Height = 58;
-        _lblTeklifBilgi.BackColor = TemaRenkleri.LacivertKoyu;
-        _lblTeklifBilgi.ForeColor = TemaRenkleri.MetinSoluk;
+        _lblTeklifBilgi.BackColor = TemaRenkleri.BilgiSeridiArka;
+        _lblTeklifBilgi.ForeColor = TemaRenkleri.MetinKoyu;
         _lblTeklifBilgi.Font = TemaRenkleri.KucukFont(9f);
         _lblTeklifBilgi.Padding = new Padding(12, 4, 12, 4);
         _lblTeklifBilgi.TextAlign = ContentAlignment.MiddleLeft;

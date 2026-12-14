@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using Timer = System.Windows.Forms.Timer;
 
@@ -18,7 +18,7 @@ public class CiftTamponluPanel : Panel
 }
 
 /// <summary>
-/// Yuvarlatilmis koseli, istege bagli hover efektli modern kart paneli.
+/// Yuvarlatilmis koseli, degrade ust vurgu seritli ve hover isiltili modern kart paneli.
 /// </summary>
 public sealed class YuvarlakKartPanel : CiftTamponluPanel
 {
@@ -34,6 +34,8 @@ public sealed class YuvarlakKartPanel : CiftTamponluPanel
     public Color HoverKenarlikRengi { get; set; } = TemaRenkleri.Mor;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool HoverAktif { get; set; } = false;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool UstVurguCizgisi { get; set; } = true;
 
     public YuvarlakKartPanel()
     {
@@ -63,21 +65,75 @@ public sealed class YuvarlakKartPanel : CiftTamponluPanel
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        var alan = new Rectangle(1, 1, Width - 3, Height - 3);
-        using var yol = YuvarlakDikdortgenYolu(alan, KoseYaricapi);
-        using var dolgu = new SolidBrush(KartRengi);
-        using var kalem = new Pen(_uzerinde && HoverAktif ? HoverKenarlikRengi : KenarlikRengi, _uzerinde && HoverAktif ? 1.8f : 1.1f);
+        if (Width < 6 || Height < 6)
+        {
+            base.OnPaint(e);
+            return;
+        }
 
-        e.Graphics.FillPath(dolgu, yol);
-        e.Graphics.DrawPath(kalem, yol);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var alan = new Rectangle(2, 2, Width - 5, Height - 5);
+        using var yol = YuvarlakDikdortgenYolu(alan, KoseYaricapi);
+
+        // Acik ve Pembe-Yesil temalarda yumusak derinlik golgesi; hover'da renkli hale
+        if (_uzerinde && HoverAktif)
+        {
+            Color haleRengi = TemaRenkleri.AktifMod == TemaModu.PembeYesil
+                ? TemaRenkleri.Basari
+                : HoverKenarlikRengi;
+            using var disHale = new Pen(Color.FromArgb(46, haleRengi), 4f);
+            g.DrawPath(disHale, yol);
+        }
+        else if (TemaRenkleri.AcikTemaMi)
+        {
+            var golgeAlan = new Rectangle(alan.X, alan.Y + 1, alan.Width, alan.Height);
+            using var golgeYol = YuvarlakDikdortgenYolu(golgeAlan, KoseYaricapi);
+            using var golgeKalem = new Pen(Color.FromArgb(20, 15, 23, 42), 2f);
+            g.DrawPath(golgeKalem, golgeYol);
+        }
+
+        using (var dolgu = new SolidBrush(KartRengi))
+        {
+            g.FillPath(dolgu, yol);
+        }
+
+        // Kart ust kenarinda zarif degrade isik seridi (Pembe-Yesil temada Pembe -> Zumrut Yesili)
+        if (UstVurguCizgisi && alan.Width > 28)
+        {
+            var durum = g.Save();
+            g.SetClip(yol);
+
+            int alfa = (_uzerinde && HoverAktif)
+                ? 210
+                : TemaRenkleri.AktifMod == TemaModu.PembeYesil ? 145 : 75;
+
+            var seritRect = new Rectangle(alan.X, alan.Y, alan.Width, 3);
+            using var seritFirca = new LinearGradientBrush(
+                seritRect,
+                Color.FromArgb(alfa, TemaRenkleri.Mor),
+                Color.FromArgb(alfa, TemaRenkleri.VurguIkincil),
+                LinearGradientMode.Horizontal);
+            g.FillRectangle(seritFirca, seritRect);
+            g.Restore(durum);
+        }
+
+        Color aktifKenarlik = (_uzerinde && HoverAktif)
+            ? (TemaRenkleri.AktifMod == TemaModu.PembeYesil ? TemaRenkleri.Basari : HoverKenarlikRengi)
+            : KenarlikRengi;
+
+        using var kalem = new Pen(aktifKenarlik, _uzerinde && HoverAktif ? 1.9f : 1.15f);
+        g.DrawPath(kalem, yol);
+
         base.OnPaint(e);
     }
 
     public static GraphicsPath YuvarlakDikdortgenYolu(Rectangle rect, int radius)
     {
         var yol = new GraphicsPath();
-        int d = radius * 2;
+        int r = Math.Max(2, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2));
+        int d = r * 2;
         yol.AddArc(rect.X, rect.Y, d, d, 180, 90);
         yol.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
         yol.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
@@ -125,13 +181,194 @@ public sealed class ModernButon : Button
             AnimasyonYardimcisi.RenkGecisi(this, NormalRenk, 160);
     }
 
+    protected override void OnPaint(PaintEventArgs pevent)
+    {
+        base.OnPaint(pevent);
+        if (Width > 8 && Height > 8)
+        {
+            pevent.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var ustIsilti = new Pen(Color.FromArgb(42, 255, 255, 255), 1f);
+            pevent.Graphics.DrawLine(ustIsilti, KoseYaricapi, 1, Width - KoseYaricapi, 1);
+        }
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         if (Width > 0 && Height > 0)
         {
             using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, Width, Height), KoseYaricapi);
+            var eski = Region;
             Region = new Region(yol);
+            eski?.Dispose();
+        }
+    }
+}
+
+/// <summary>
+/// Ust cubukta ve giris ekraninda canli tema gecisi saglayan kapsul secici:
+/// Koyu | Acik | Pembe-Yesil
+/// </summary>
+public sealed class TemaSeciciKontrol : Control
+{
+    private readonly (TemaModu Mod, string Etiket)[] _secenekler =
+    {
+        (TemaModu.Koyu, "🌙 Koyu"),
+        (TemaModu.Acik, "☀️ Açık"),
+        (TemaModu.PembeYesil, "🌸🌿 Pembe")
+    };
+
+    private int _uzerinde = -1;
+
+    public TemaSeciciKontrol()
+    {
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.UserPaint |
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
+            true);
+
+        Size = new Size(258, 34);
+        BackColor = Color.Transparent;
+        Cursor = Cursors.Hand;
+        TabStop = false;
+
+        TemaRenkleri.TemaDegisti += TemaDegisti_Yakala;
+    }
+
+    private void TemaDegisti_Yakala(object? sender, EventArgs e)
+    {
+        if (!IsDisposed)
+            Invalidate();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            TemaRenkleri.TemaDegisti -= TemaDegisti_Yakala;
+        base.Dispose(disposing);
+    }
+
+    private Rectangle[] BolmeleriHesapla()
+    {
+        var sonuc = new Rectangle[_secenekler.Length];
+        int icBosluk = 3;
+        int kullanilabilir = Math.Max(30, Width - icBosluk * 2);
+        int parca = kullanilabilir / _secenekler.Length;
+
+        for (int i = 0; i < _secenekler.Length; i++)
+        {
+            int x = icBosluk + i * parca;
+            int w = (i == _secenekler.Length - 1) ? (Width - icBosluk - x) : parca;
+            sonuc[i] = new Rectangle(x, icBosluk, Math.Max(10, w), Math.Max(10, Height - icBosluk * 2));
+        }
+
+        return sonuc;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var bolmeler = BolmeleriHesapla();
+        int bulunan = -1;
+        for (int i = 0; i < bolmeler.Length; i++)
+        {
+            if (bolmeler[i].Contains(e.Location))
+            {
+                bulunan = i;
+                break;
+            }
+        }
+
+        if (bulunan != _uzerinde)
+        {
+            _uzerinde = bulunan;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _uzerinde = -1;
+        Invalidate();
+    }
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        if (e.Button != MouseButtons.Left)
+            return;
+
+        var bolmeler = BolmeleriHesapla();
+        for (int i = 0; i < bolmeler.Length; i++)
+        {
+            if (bolmeler[i].Contains(e.Location))
+            {
+                TemaRenkleri.ModuAyarla(_secenekler[i].Mod);
+                break;
+            }
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Width < 20 || Height < 12)
+            return;
+
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var disAlan = new Rectangle(1, 1, Width - 3, Height - 3);
+        using (var disYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(disAlan, Height / 2))
+        {
+            using var zemin = new SolidBrush(TemaRenkleri.GirdiArkaPlan);
+            using var kenar = new Pen(TemaRenkleri.Kenarlik, 1.1f);
+            g.FillPath(zemin, disYol);
+            g.DrawPath(kenar, disYol);
+        }
+
+        var bolmeler = BolmeleriHesapla();
+        using var font = TemaRenkleri.AltBaslikFont(8.25f);
+
+        for (int i = 0; i < _secenekler.Length; i++)
+        {
+            bool aktif = TemaRenkleri.AktifMod == _secenekler[i].Mod;
+            var kutu = bolmeler[i];
+
+            if (aktif)
+            {
+                using var seciliYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(kutu, kutu.Height / 2);
+                Color bitisRengi = _secenekler[i].Mod == TemaModu.PembeYesil
+                    ? TemaRenkleri.Basari
+                    : TemaRenkleri.MorHover;
+                using var gecis = new LinearGradientBrush(
+                    kutu,
+                    TemaRenkleri.Mor,
+                    bitisRengi,
+                    LinearGradientMode.Horizontal);
+                g.FillPath(gecis, seciliYol);
+            }
+            else if (i == _uzerinde)
+            {
+                using var hoverYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(kutu, kutu.Height / 2);
+                using var hoverFirca = new SolidBrush(Color.FromArgb(30, TemaRenkleri.Mor));
+                g.FillPath(hoverFirca, hoverYol);
+            }
+
+            Color metinRengi = aktif
+                ? Color.White
+                : (i == _uzerinde ? TemaRenkleri.MetinKoyu : TemaRenkleri.MetinSoluk);
+
+            TextRenderer.DrawText(
+                g,
+                _secenekler[i].Etiket,
+                font,
+                kutu,
+                metinRengi,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 }
@@ -149,19 +386,19 @@ public sealed class ToastBildirim : Form
         ShowInTaskbar = false;
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        Size = new Size(340, 78);
+        Size = new Size(346, 80);
         BackColor = basarili ? TemaRenkleri.Lacivert : Color.FromArgb(127, 29, 29);
 
         var serit = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 6,
+            Width = 7,
             BackColor = basarili ? TemaRenkleri.Basari : TemaRenkleri.Hata
         };
 
         var lblBaslik = new Label
         {
-            Text = baslik,
+            Text = (basarili ? "✔  " : "✖  ") + baslik,
             ForeColor = Color.White,
             Font = TemaRenkleri.AltBaslikFont(10f),
             Location = new Point(18, 12),
@@ -171,17 +408,17 @@ public sealed class ToastBildirim : Form
         var lblMesaj = new Label
         {
             Text = mesaj,
-            ForeColor = Color.FromArgb(226, 232, 240),
+            ForeColor = Color.FromArgb(232, 238, 246),
             Font = TemaRenkleri.KucukFont(9f),
             Location = new Point(18, 36),
-            Size = new Size(305, 34)
+            Size = new Size(310, 34)
         };
 
         Controls.Add(lblMesaj);
         Controls.Add(lblBaslik);
         Controls.Add(serit);
 
-        using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, Width, Height), 10);
+        using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, Width, Height), 12);
         Region = new Region(yol);
 
         _kapanmaTimer = new Timer { Interval = 2800 };
@@ -234,12 +471,48 @@ public sealed class ToastBildirim : Form
 }
 
 /// <summary>
-/// Koyu tema DataGridView bicimlendirme yardimcisi.
+/// Aktif temaya duyarli DataGridView bicimlendirme yardimcisi.
+/// Pembe &amp; Yesil temada pembe satirlarin arasina ferah nane yesili zebra satirlar yerlestirir.
 /// </summary>
 public static class TabloStili
 {
+    // Fare-ustu (hover) satir vurgusu ayni tabloya birden fazla kez baglanmasin diye izlenir.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DataGridView, object> HoverBagli = new();
+
+    private static void SatirHoverBagla(DataGridView dgv)
+    {
+        if (HoverBagli.TryGetValue(dgv, out _)) return;
+        HoverBagli.Add(dgv, new object());
+
+        dgv.CellMouseEnter += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= dgv.Rows.Count) return;
+            dgv.Cursor = Cursors.Hand;
+            dgv.Rows[e.RowIndex].DefaultCellStyle.BackColor =
+                KarisimRenk(dgv.DefaultCellStyle.BackColor, TemaRenkleri.Mor, TemaRenkleri.AcikTemaMi ? 0.16f : 0.22f);
+        };
+
+        dgv.CellMouseLeave += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= dgv.Rows.Count) return;
+            dgv.Cursor = Cursors.Default;
+            dgv.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.Empty;
+        };
+    }
+
+    private static Color KarisimRenk(Color taban, Color vurgu, float oran)
+    {
+        int r = (int)Math.Round(taban.R + (vurgu.R - taban.R) * oran);
+        int g = (int)Math.Round(taban.G + (vurgu.G - taban.G) * oran);
+        int b = (int)Math.Round(taban.B + (vurgu.B - taban.B) * oran);
+        return Color.FromArgb(r, g, b);
+    }
+
     public static void Uygula(DataGridView dgv)
     {
+        SatirHoverBagla(dgv);
+        Color secimMetin = TemaRenkleri.AcikTemaMi ? TemaRenkleri.MetinKoyu : Color.White;
+
         dgv.BackgroundColor = TemaRenkleri.KartArkaPlan;
         dgv.BorderStyle = BorderStyle.None;
         dgv.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
@@ -253,13 +526,15 @@ public static class TabloStili
         dgv.ReadOnly = true;
         dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         dgv.RowTemplate.Height = 38;
-        dgv.ColumnHeadersHeight = 40;
+        dgv.ColumnHeadersHeight = 42;
         dgv.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
 
         dgv.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = TemaRenkleri.Lacivert,
+            BackColor = TemaRenkleri.TabloBaslikArka,
             ForeColor = TemaRenkleri.MetinKoyu,
+            SelectionBackColor = TemaRenkleri.TabloBaslikArka,
+            SelectionForeColor = TemaRenkleri.MetinKoyu,
             Font = TemaRenkleri.AltBaslikFont(9.25f),
             Padding = new Padding(8, 0, 8, 0)
         };
@@ -269,64 +544,17 @@ public static class TabloStili
             BackColor = TemaRenkleri.KartArkaPlan,
             ForeColor = TemaRenkleri.MetinKoyu,
             SelectionBackColor = TemaRenkleri.AcikMor,
-            SelectionForeColor = Color.White,
+            SelectionForeColor = secimMetin,
             Font = TemaRenkleri.GovdeFont(9.5f),
             Padding = new Padding(8, 0, 8, 0)
         };
 
         dgv.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = TemaRenkleri.GirdiArkaPlan,
+            BackColor = TemaRenkleri.AlternatifSatirArka,
             ForeColor = TemaRenkleri.MetinKoyu,
             SelectionBackColor = TemaRenkleri.AcikMor,
-            SelectionForeColor = Color.White
-        };
-    }
-}
-
-/// <summary>
-/// Koyu tema sekme (TabControl) bicimlendirme yardimcisi.
-/// Sekme basliklarini koyu zemin uzerinde cizer; secili sekmeyi vurgu rengiyle isaretler.
-/// </summary>
-public static class KoyuSekmeStili
-{
-    public static void Uygula(TabControl sekmeler)
-    {
-        sekmeler.DrawMode = TabDrawMode.OwnerDrawFixed;
-        sekmeler.SizeMode = TabSizeMode.Fixed;
-        sekmeler.ItemSize = new Size(168, 36);
-        sekmeler.Padding = new Point(14, 6);
-        sekmeler.BackColor = TemaRenkleri.ArkaPlan;
-
-        foreach (TabPage sayfa in sekmeler.TabPages)
-            sayfa.BackColor = TemaRenkleri.ArkaPlan;
-
-        sekmeler.DrawItem += (_, e) =>
-        {
-            var sayfa = e.Index >= 0 && e.Index < sekmeler.TabPages.Count
-                ? sekmeler.TabPages[e.Index]
-                : null;
-            if (sayfa is null) return;
-
-            bool secili = e.Index == sekmeler.SelectedIndex;
-            var zemin = secili ? TemaRenkleri.AcikMor : TemaRenkleri.KartArkaPlan;
-
-            using var firca = new SolidBrush(zemin);
-            e.Graphics.FillRectangle(firca, e.Bounds);
-
-            if (secili)
-            {
-                using var vurgu = new SolidBrush(TemaRenkleri.Mor);
-                e.Graphics.FillRectangle(vurgu, e.Bounds.Left, e.Bounds.Bottom - 3, e.Bounds.Width, 3);
-            }
-
-            using var yazi = new SolidBrush(secili ? TemaRenkleri.MetinKoyu : TemaRenkleri.MetinSoluk);
-            using var format = new StringFormat
-            {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center
-            };
-            e.Graphics.DrawString(sayfa.Text, TemaRenkleri.AltBaslikFont(9.5f), yazi, e.Bounds, format);
+            SelectionForeColor = secimMetin
         };
     }
 }

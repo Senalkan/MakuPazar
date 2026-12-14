@@ -283,17 +283,23 @@ public sealed class SekmeKontrolu : Panel
         {
             bool secili = i == _secili;
 
-            if (!secili && i == _uzerinde)
+            if (secili)
+            {
+                using var seciliYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(alanlar[i], 10);
+                using var seciliDolgu = new SolidBrush(Color.FromArgb(TemaRenkleri.AcikTemaMi ? 110 : 45, TemaRenkleri.AcikMor));
+                g.FillPath(seciliDolgu, seciliYol);
+            }
+            else if (i == _uzerinde)
             {
                 using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(alanlar[i], 10);
-                using var dolgu = new SolidBrush(Color.FromArgb(20, 255, 255, 255));
+                using var dolgu = new SolidBrush(Color.FromArgb(26, TemaRenkleri.Mor));
                 g.FillPath(dolgu, yol);
             }
 
             var renk = secili
                 ? TemaRenkleri.MetinKoyu
                 : i == _uzerinde
-                    ? Color.FromArgb(210, 226, 232, 240)
+                    ? TemaRenkleri.Mor
                     : TemaRenkleri.MetinSoluk;
 
             TextRenderer.DrawText(

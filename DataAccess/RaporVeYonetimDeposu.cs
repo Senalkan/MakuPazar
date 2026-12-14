@@ -3,6 +3,10 @@ using MakuPazar.Core.Models;
 
 namespace MakuPazar.Core.DataAccess;
 
+/// <summary>
+/// Satıcı sıralaması, satıcı profil özeti, kategori analizleri ve yönetici istatistikleri için
+/// SQL Server raporlama Stored Procedure'lerini çalıştıran ADO.NET veri erişim sınıfı.
+/// </summary>
 public sealed class RaporVeYonetimDeposu
 {
     private readonly VeritabaniBaglantisi _veritabani;

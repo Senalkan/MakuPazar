@@ -6,6 +6,10 @@ using Xunit;
 
 namespace MakuPazar.Tests;
 
+/// <summary>
+/// MaküPazar çekirdek katmanının (güvenlik, yapılandırma ve veritabanı erişimi)
+/// doğruluğunu denetleyen xUnit birim ve bütünleştirme testleri.
+/// </summary>
 public sealed class TemelTestleri
 {
     private static VeritabaniBaglantisi BaglantiOlustur()
@@ -14,6 +18,7 @@ public sealed class TemelTestleri
         return new VeritabaniBaglantisi(ayarlar.Veritabani.BaglantiCumlesi);
     }
 
+    /// <summary>PBKDF2-SHA256 özet üretimi ve doğru/yanlış şifre doğrulamasını test eder.</summary>
     [Fact]
     public void SifreHashleyici_HashOlusturVeDogrula_BasariliOlmali()
     {
@@ -25,6 +30,7 @@ public sealed class TemelTestleri
         Assert.False(SifreHashleyici.Dogrula("YanlisSifre", hash));
     }
 
+    /// <summary>appsettings.json dosyasından MakuPazarDB bağlantı cümlesinin okunduğunu doğrular.</summary>
     [Fact]
     public void YapilandirmaServisi_BaglantiCumlesiniYuklemeli()
     {
@@ -33,6 +39,7 @@ public sealed class TemelTestleri
         Assert.Contains("MakuPazarDB", ayarlar.Veritabani.BaglantiCumlesi);
     }
 
+    /// <summary>SQL Server bağlantısını ve başlangıç kategorilerinin okunabildiğini doğrular.</summary>
     [Fact]
     public async Task Veritabani_BaglantiVeKategoriler_Calismali()
     {
@@ -48,6 +55,7 @@ public sealed class TemelTestleri
         Assert.Contains(kategoriler, k => k.KategoriAdi.Contains("Elektronik"));
     }
 
+    /// <summary>Öğrenci numarası boş bırakıldığında kullanıcı kaydının iş kuralı gereği reddedildiğini doğrular.</summary>
     [Fact]
     public async Task KullaniciServisi_OgrenciNoOlmadanKayitReddedilmeli()
     {
@@ -68,6 +76,10 @@ public sealed class TemelTestleri
         Assert.Contains("Öğrenci numarası", sonuc.Mesaj);
     }
 
+    /// <summary>
+    /// Uçtan uca kullanıcı kayıt, e-posta/öğrenci no ile giriş ve profil güncelleme akışını test eder;
+    /// test sonunda oluşan geçici kaydı veritabanından temizler.
+    /// </summary>
     [Fact]
     public async Task KullaniciServisi_KayitGirisProfilGuncelleVeTemizle_BasariliOlmali()
     {
@@ -82,7 +94,7 @@ public sealed class TemelTestleri
         int? olusanId = null;
         try
         {
-            // 1. Kayit
+            // 1. Yeni öğrenci kaydı oluşturma
             var kayitSonuc = await servis.KayitOlAsync(new KullaniciKayitIstegi
             {
                 AdSoyad = "Ahmet Yılmaz",
@@ -98,20 +110,20 @@ public sealed class TemelTestleri
             olusanId = kayitSonuc.Veri!.KullaniciId;
             Assert.Equal(KullaniciRolleri.Ogrenci, kayitSonuc.Veri.Rol);
 
-            // 2. Giris (E-posta ile)
+            // 2. E-posta adresi ile giriş doğrulaması
             var girisSonuc = await servis.GirisYapAsync(eposta, "Test1234!");
             Assert.True(girisSonuc.Basarili, girisSonuc.Mesaj);
             Assert.Equal(olusanId, girisSonuc.Veri!.KullaniciId);
 
-            // 3. Giris (OgrenciNo ile)
+            // 3. Öğrenci numarası ile giriş doğrulaması
             var ogrNoGiris = await servis.GirisYapAsync(ogrNo, "Test1234!");
             Assert.True(ogrNoGiris.Basarili, ogrNoGiris.Mesaj);
 
-            // 4. Hatali sifre reddedilmeli
+            // 4. Hatalı şifre denemesi reddedilmeli
             var hataliGiris = await servis.GirisYapAsync(eposta, "Yanlis123");
             Assert.False(hataliGiris.Basarili);
 
-            // 5. Profil Guncelleme
+            // 5. Profil bilgisi güncelleme ve doğrulama
             var guncelleSonuc = await servis.ProfilGuncelleAsync(
                 olusanId.Value,
                 KullaniciRolleri.Ogrenci,
@@ -129,7 +141,7 @@ public sealed class TemelTestleri
         }
         finally
         {
-            // Test verisini veritabanindan temizle
+            // Test tamamlandığında geçici öğrenci kaydını veritabanından temizle
             if (olusanId.HasValue)
             {
                 await using var conn = await db.AcikBaglantiAlAsync();

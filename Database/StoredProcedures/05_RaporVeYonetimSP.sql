@@ -7,12 +7,14 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 05. Satici Siralamasi, Istatistikler ve Yonetici Paneli SP'leri
--- Zorunlu SQL teknikleri: INNER JOIN, LEFT JOIN, GROUP BY, HAVING, ORDER BY,
--- AVG, MAX, MIN, COUNT ve Subquery
+-- 05. Satıcı Sıralaması, İstatistikler ve Yönetici Paneli Stored Procedure'leri
+-- VTYS Zorunlu SQL Teknikleri: INNER JOIN, LEFT JOIN, GROUP BY, HAVING,
+-- ORDER BY, AVG, MAX, MIN, SUM, COUNT ve Alt Sorgu (Subquery) yapıları.
 -- ============================================================================
 
--- 1. En Cok Satis Yapan Ogrenciler Siralamasi (YALNIZCA Durum = 'Tamamlandi' siparisler!)
+-- 1. En Çok Satış Yapan Öğrenciler Sıralaması
+--    Yalnızca Durum = 'Tamamlandi' siparişler INNER JOIN ile dahil edilir;
+--    değerlendirmesi olmayan satıcıların kaybolmaması için Degerlendirmeler LEFT JOIN ile bağlanır.
 CREATE OR ALTER PROCEDURE dbo.sp_EnCokSatanOgrenciler
 AS
 BEGIN
@@ -42,7 +44,7 @@ BEGIN
 END
 GO
 
--- 2. Satici Profil Ozeti (Toplam satis, ortalama puan + aktif & gecmis ilanlar)
+-- 2. Satıcı Profil Özeti (İlişkili Alt Sorgular / Correlated Subquery ile satış ve puan hesaplama)
 CREATE OR ALTER PROCEDURE dbo.sp_SaticiProfilOzetiGetir
     @KullaniciId INT
 AS
@@ -77,7 +79,8 @@ BEGIN
 END
 GO
 
--- 3. Kategori Bazli Urun Istatistikleri (LEFT JOIN, GROUP BY, HAVING, COUNT, AVG, MIN, MAX)
+-- 3. Kategori Bazlı Ürün İstatistikleri
+--    LEFT JOIN + GROUP BY + HAVING + COUNT + AVG + MIN + MAX + koşullu CASE WHEN kullanımı.
 CREATE OR ALTER PROCEDURE dbo.sp_KategoriBazliIstatistikler
     @SadeceIlaniOlanlar BIT = 0
 AS
@@ -104,7 +107,7 @@ BEGIN
 END
 GO
 
--- 4. Yonetici Paneli Genel Istatistikler (Subquery + Toplam/Ort/Max/Min)
+-- 4. Yönetici Paneli Genel İstatistikler (Skaler Alt Sorgular / Subquery + Toplam/Ort/Max/Min)
 CREATE OR ALTER PROCEDURE dbo.sp_YoneticiGenelIstatistikler
 AS
 BEGIN
@@ -122,7 +125,7 @@ BEGIN
 END
 GO
 
--- 5. Yonetici Paneli Tum Ilanlar (Moderasyon icin)
+-- 5. Yönetici Paneli Tüm İlanlar Listesi (Moderasyon için çoklu INNER JOIN)
 CREATE OR ALTER PROCEDURE dbo.sp_YoneticiIlanListesi
 AS
 BEGIN

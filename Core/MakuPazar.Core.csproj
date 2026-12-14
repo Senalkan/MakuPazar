@@ -10,13 +10,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\DataAccess\**\*.cs" Link="DataAccess\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Services\**\*.cs" Link="Services\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Models\**\*.cs" Link="1_Modeller (Tablo Varliklari)\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\DataAccess\**\*.cs" Link="2_VeriErisim (SQL ve StoredProcedure)\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Services\**\*.cs" Link="3_IsKurallari (Servisler ve Guvenlik)\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- SqlClient'in dolayli (transitive) bagimliligi olan paketin guvenlik aciginin kapatildigi surum (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

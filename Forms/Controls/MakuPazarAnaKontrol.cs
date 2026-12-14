@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using MakuPazar.Core.Services;
 using MakuPazar.WinForms.UI;
 
@@ -20,6 +21,7 @@ public sealed class MakuPazarAnaKontrol : UserControl
     private readonly Label _lblMarka = new();
     private readonly Label _lblSayfaBaslik = new();
     private readonly Label _lblAktifKullanici = new();
+    private readonly TemaSeciciKontrol _temaSecici = new();
     private readonly ModernButon _btnMenuDaralt = new();
 
     private readonly List<(Button Buton, string UzunMetin, string KisaMetin)> _menuButonlari = new();
@@ -47,6 +49,33 @@ public sealed class MakuPazarAnaKontrol : UserControl
         BackColor = TemaRenkleri.ArkaPlan;
 
         ArayuzuOlustur();
+        TemaRenkleri.PaletDegisti += PaletDegisti_Uygula;
+        Disposed += (_, _) => TemaRenkleri.PaletDegisti -= PaletDegisti_Uygula;
+    }
+
+    private void PaletDegisti_Uygula(TemaPaleti eski, TemaPaleti yeni)
+    {
+        if (IsDisposed) return;
+
+        Control?[] gizliOlasiSayfalar =
+        {
+            _anaSayfa, _mesajlar, _siparisler, _teklifler,
+            _favoriler, _siralama, _profil, _yonetici
+        };
+
+        foreach (var sayfa in gizliOlasiSayfalar)
+        {
+            if (sayfa is not null && sayfa.Parent is null)
+                TemaRenkleri.KontrolAgaciniGuncelle(sayfa, eski, yeni);
+        }
+
+        foreach (var (buton, _, _) in _menuButonlari)
+        {
+            buton.BackColor = buton == _seciliMenuButonu ? yeni.Mor : yeni.Lacivert;
+            buton.Invalidate();
+        }
+
+        Invalidate(true);
     }
 
     private void ArayuzuOlustur()
@@ -144,8 +173,14 @@ public sealed class MakuPazarAnaKontrol : UserControl
         };
         ustBar.Paint += (_, e) =>
         {
-            using var pen = new Pen(TemaRenkleri.Kenarlik, 1);
-            e.Graphics.DrawLine(pen, 0, ustBar.Height - 1, ustBar.Width, ustBar.Height - 1);
+            if (ustBar.Width <= 4) return;
+            var cizgiRect = new Rectangle(0, ustBar.Height - 2, ustBar.Width, 2);
+            using var gecis = new LinearGradientBrush(
+                cizgiRect,
+                TemaRenkleri.Mor,
+                TemaRenkleri.VurguIkincil,
+                LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(gecis, cizgiRect);
         };
 
         _lblSayfaBaslik.Text = "Ana Sayfa";
@@ -161,11 +196,30 @@ public sealed class MakuPazarAnaKontrol : UserControl
         _lblAktifKullanici.AutoSize = false;
         _lblAktifKullanici.AutoEllipsis = true;
         _lblAktifKullanici.TextAlign = ContentAlignment.MiddleCenter;
-        _lblAktifKullanici.Padding = new Padding(12, 0, 12, 0);
+        _lblAktifKullanici.Padding = new Padding(14, 0, 12, 0);
         _lblAktifKullanici.Size = new Size(200, 34);
+        _lblAktifKullanici.Resize += (_, _) =>
+        {
+            if (_lblAktifKullanici.Width > 4 && _lblAktifKullanici.Height > 4)
+            {
+                using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(
+                    new Rectangle(0, 0, _lblAktifKullanici.Width, _lblAktifKullanici.Height), 17);
+                var eskiBolge = _lblAktifKullanici.Region;
+                _lblAktifKullanici.Region = new Region(yol);
+                eskiBolge?.Dispose();
+            }
+        };
+        _lblAktifKullanici.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var nokta = new SolidBrush(TemaRenkleri.Basari);
+            e.Graphics.FillEllipse(nokta, 10, (_lblAktifKullanici.Height - 8) / 2, 8, 8);
+        };
+
         ustBar.Resize += (_, _) => KullaniciRozetiniKonumlandir(ustBar);
 
         ustBar.Controls.Add(_lblSayfaBaslik);
+        ustBar.Controls.Add(_temaSecici);
         ustBar.Controls.Add(_lblAktifKullanici);
 
         _icerikAlani.Dock = DockStyle.Fill;
@@ -198,6 +252,15 @@ public sealed class MakuPazarAnaKontrol : UserControl
             Margin = new Padding(0, 4, 0, 4)
         };
         btn.FlatAppearance.BorderSize = 0;
+        btn.Paint += (_, e) =>
+        {
+            if (_seciliMenuButonu == btn && btn.Height > 10)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var seritFirca = new SolidBrush(TemaRenkleri.VurguIkincil);
+                e.Graphics.FillRectangle(seritFirca, 0, 8, 4, btn.Height - 16);
+            }
+        };
 
         btn.MouseEnter += (_, _) =>
         {
@@ -222,10 +285,14 @@ public sealed class MakuPazarAnaKontrol : UserControl
     private void AktifMenuButonunuIsaretle(Button secilen)
     {
         if (_seciliMenuButonu is not null)
+        {
             _seciliMenuButonu.BackColor = TemaRenkleri.Lacivert;
+            _seciliMenuButonu.Invalidate();
+        }
 
         _seciliMenuButonu = secilen;
         _seciliMenuButonu.BackColor = TemaRenkleri.Mor;
+        _seciliMenuButonu.Invalidate();
     }
 
     private void MenuDaralt_Click(object? sender, EventArgs e)
@@ -365,17 +432,34 @@ public sealed class MakuPazarAnaKontrol : UserControl
     private void KullaniciRozetiniKonumlandir(Control ustBar)
     {
         const int sagBosluk = 26;
-        const int enFazlaGenislik = 280;
+        const int enFazlaGenislik = 250;
         const int enAzGenislik = 140;
 
         int baslikSagi = _lblSayfaBaslik.Right;
-        int kullanilabilir = ustBar.ClientSize.Width - baslikSagi - sagBosluk - 16;
+        int temaPayi = _temaSecici.Width + 14;
+        int kullanilabilir = ustBar.ClientSize.Width - baslikSagi - sagBosluk - 16 - temaPayi;
 
-        int genislik = Math.Min(enFazlaGenislik, Math.Max(enAzGenislik, kullanilabilir));
-        _lblAktifKullanici.Width = genislik;
-        _lblAktifKullanici.Height = 34;
-        _lblAktifKullanici.Left = Math.Max(baslikSagi + 16, ustBar.ClientSize.Width - genislik - sagBosluk);
-        _lblAktifKullanici.Top = Math.Max(0, (ustBar.ClientSize.Height - _lblAktifKullanici.Height) / 2);
-        _lblAktifKullanici.Visible = kullanilabilir >= enAzGenislik;
+        int ortalaY = Math.Max(0, (ustBar.ClientSize.Height - 34) / 2);
+
+        if (kullanilabilir >= enAzGenislik)
+        {
+            int genislik = Math.Min(enFazlaGenislik, kullanilabilir);
+            _lblAktifKullanici.Width = genislik;
+            _lblAktifKullanici.Height = 34;
+            _lblAktifKullanici.Left = ustBar.ClientSize.Width - genislik - sagBosluk;
+            _lblAktifKullanici.Top = ortalaY;
+            _lblAktifKullanici.Visible = true;
+
+            _temaSecici.Left = _lblAktifKullanici.Left - _temaSecici.Width - 12;
+            _temaSecici.Top = ortalaY;
+            _temaSecici.Visible = true;
+        }
+        else
+        {
+            _lblAktifKullanici.Visible = false;
+            _temaSecici.Left = Math.Max(baslikSagi + 12, ustBar.ClientSize.Width - _temaSecici.Width - sagBosluk);
+            _temaSecici.Top = ortalaY;
+            _temaSecici.Visible = ustBar.ClientSize.Width - baslikSagi > _temaSecici.Width + 24;
+        }
     }
 }

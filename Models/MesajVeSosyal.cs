@@ -1,5 +1,9 @@
 namespace MakuPazar.Core.Models;
 
+/// <summary>
+/// Mesajlaşma ekranındaki sol kişi listesinde gösterilen sohbet özeti DTO'su.
+/// <c>sp_SohbetKisileriniGetir</c> sorgusunun sonucunu taşır.
+/// </summary>
 public sealed class SohbetKisisi
 {
     public int KarsiTarafId { get; set; }
@@ -10,6 +14,10 @@ public sealed class SohbetKisisi
     public string SonMesajIcerik { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Mesajlar</c> tablosuna karşılık gelen mesaj varlığı.
+/// İki öğrenci arasındaki ilan bağlantılı veya genel yazışmaları temsil eder.
+/// </summary>
 public sealed class Mesaj
 {
     public int MesajId { get; set; }
@@ -23,12 +31,16 @@ public sealed class Mesaj
     public bool OkunduMu { get; set; }
     public DateTime GonderimTarihi { get; set; }
 
-    // Sinif diyagrami ve gezinim iliskileri
+    // Sınıf diyagramı ve ilişkisel gezinim (navigation) özellikleri
     public Kullanici? Gonderen { get; set; }
     public Kullanici? Alici { get; set; }
     public Ilan? Ilan { get; set; }
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Degerlendirmeler</c> tablosuna karşılık gelen puanlama varlığı.
+/// Tamamlanan bir sipariş sonrası alıcının satıcıya verdiği 1–5 yıldız ve yorumu tutar.
+/// </summary>
 public sealed class Degerlendirme
 {
     public int DegerlendirmeId { get; set; }
@@ -39,11 +51,15 @@ public sealed class Degerlendirme
     public string? Yorum { get; set; }
     public DateTime OlusturmaTarihi { get; set; }
 
-    // Sinif diyagrami ve gezinim iliskileri
+    // Sınıf diyagramı ve ilişkisel gezinim (navigation) özellikleri
     public Siparis? Siparis { get; set; }
     public Kullanici? Degerlendiren { get; set; }
 }
 
+/// <summary>
+/// Veritabanındaki <c>dbo.Bildirimler</c> tablosuna karşılık gelen bildirim varlığı.
+/// Trigger ve Stored Procedure'ler tarafından üretilen olayları kullanıcıya iletir.
+/// </summary>
 public sealed class Bildirim
 {
     public int BildirimId { get; set; }
@@ -54,10 +70,14 @@ public sealed class Bildirim
     public bool OkunduMu { get; set; }
     public DateTime OlusturmaTarihi { get; set; }
 
-    // Sinif diyagrami ve gezinim iliskileri
+    // Sınıf diyagramı ve ilişkisel gezinim (navigation) özellikleri
     public Kullanici? Kullanici { get; set; }
 }
 
+/// <summary>
+/// Tamamlanan satış sayısına ve puan ortalamasına göre oluşturulan satıcı sıralaması DTO'su.
+/// <c>sp_EnCokSatanOgrenciler</c> (GROUP BY / HAVING / JOIN) çıktısını taşır.
+/// </summary>
 public sealed class SaticiSiralamasiOgesi
 {
     public int KullaniciId { get; set; }
@@ -72,6 +92,9 @@ public sealed class SaticiSiralamasiOgesi
     public int DegerlendirmeSayisi { get; set; }
 }
 
+/// <summary>
+/// Satıcı profil penceresinde gösterilen özet performans ve güven puanı DTO'su.
+/// </summary>
 public sealed class SaticiProfilOzeti
 {
     public int KullaniciId { get; set; }
@@ -86,6 +109,9 @@ public sealed class SaticiProfilOzeti
     public int DegerlendirmeSayisi { get; set; }
 }
 
+/// <summary>
+/// Kategori bazında ilan sayısı ve fiyat özetlerini (AVG, MIN, MAX) taşıyan rapor DTO'su.
+/// </summary>
 public sealed class KategoriIstatistigi
 {
     public int KategoriId { get; set; }
@@ -98,6 +124,9 @@ public sealed class KategoriIstatistigi
     public decimal EnYuksekSatisFiyati { get; set; }
 }
 
+/// <summary>
+/// Yönetici panelindeki genel sistem metriklerini taşıyan özet istatistik DTO'su.
+/// </summary>
 public sealed class YoneticiGenelIstatistigi
 {
     public int ToplamKullanici { get; set; }
@@ -110,6 +139,9 @@ public sealed class YoneticiGenelIstatistigi
     public decimal EnDusukSatisFiyati { get; set; }
 }
 
+/// <summary>
+/// Yönetici panelindeki moderasyon tablosu için ilan özet bilgilerini taşıyan DTO.
+/// </summary>
 public sealed class YoneticiIlanOzeti
 {
     public int IlanId { get; set; }

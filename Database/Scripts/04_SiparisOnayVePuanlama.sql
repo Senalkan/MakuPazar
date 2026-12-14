@@ -7,9 +7,10 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 04. Karsilikli siparis onayi ve yildizli puanlama icin mevcut veritabanini
---     guncelleyen idempotent (tekrar calistirilabilir) migration betigi.
---     Yeni kurulumlarda 01_VeritabaniOlustur.sql bu alanlari zaten olusturur.
+-- 04. Karşılıklı Sipariş Onayı ve Yıldızlı Puanlama Göç (Migration) Betiği
+--     COL_LENGTH() kontrolü ile sütunların varlığını denetleyen idempotent
+--     (tekrar çalıştırılabilir) şema güncelleme betiğidir.
+--     Yeni kurulumlarda 01_VeritabaniOlustur.sql bu alanları zaten oluşturur.
 -- ============================================================================
 
 IF COL_LENGTH(N'dbo.Siparisler', N'AliciOnayladiMi') IS NULL
@@ -40,8 +41,8 @@ IF COL_LENGTH(N'dbo.Siparisler', N'OtomatikOnaylandiMi') IS NULL
             CONSTRAINT DF_Siparisler_OtomatikOnaylandiMi DEFAULT (0);
 GO
 
--- Mevcut 'Onaylandi' durumundaki siparisler her iki tarafin onayini almasi
--- gerektigi icin gecmis kayitlari geriye donuk onayli kabul et.
+-- Mevcut 'Onaylandi' veya 'Tamamlandi' durumundaki geçmiş siparişler her iki tarafın
+-- onayını gerektirdiği için, geriye dönük veri tutarlılığı adına onaylı işaretlenir.
 UPDATE dbo.Siparisler
 SET AliciOnayladiMi  = 1,
     SaticiOnayladiMi = 1,

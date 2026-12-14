@@ -7,8 +7,8 @@ USE MakuPazarDB;
 GO
 
 -- ============================================================================
--- 05. Karsi Teklif / Satin Alma Talebi Akisi icin sema guncellemesi
---    (Mevcut veritabanlarinda guvenle tekrar calistirilabilir.)
+-- 05. Karşı Teklif / Satın Alma Talebi Akışı İçin Şema Güncelleme (Migration) Betiği
+--     COL_LENGTH() kontrolü sayesinde mevcut veritabanlarında güvenle tekrar çalıştırılabilir.
 -- ============================================================================
 
 IF COL_LENGTH(N'dbo.Teklifler', N'SonTeklifVerenId') IS NULL
@@ -29,7 +29,7 @@ IF COL_LENGTH(N'dbo.Teklifler', N'OlusturulanSiparisId') IS NULL
     ALTER TABLE dbo.Teklifler ADD OlusturulanSiparisId INT NULL;
 GO
 
--- Eski kayitlarda son teklif veren, ilk teklif veren kisi kabul edilir.
+-- Eski kayıtlarda son teklif veren kişi, ilk teklifi gönderen kullanıcı kabul edilir.
 UPDATE dbo.Teklifler
 SET SonTeklifVerenId = TeklifVerenId
 WHERE SonTeklifVerenId IS NULL;

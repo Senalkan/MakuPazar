@@ -1,7 +1,8 @@
 namespace MakuPazar.Core.Models;
 
 /// <summary>
-/// appsettings.json yapilandirma modeli.
+/// <c>appsettings.json</c> yapılandırma dosyasındaki kök ayarları temsil eden model.
+/// Veritabanı bağlantı bilgisini kod içerisine sabitlemeden dışarıdan okumayı sağlar.
 /// </summary>
 public sealed class UygulamaAyarlari
 {
@@ -9,11 +10,17 @@ public sealed class UygulamaAyarlari
     public GenelUygulamaAyarlari Uygulama { get; set; } = new();
 }
 
+/// <summary>
+/// SQL Server bağlantı dizesini taşıyan yapılandırma alt bölümü.
+/// </summary>
 public sealed class VeritabaniAyarlari
 {
     public string BaglantiCumlesi { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// Uygulama adı, varsayılan üniversite ve entegrasyon kipini tutan alt ayar sınıfı.
+/// </summary>
 public sealed class GenelUygulamaAyarlari
 {
     public string Ad { get; set; } = "MaküPazar";

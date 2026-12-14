@@ -4,6 +4,10 @@ using Microsoft.Data.SqlClient;
 
 namespace MakuPazar.Core.Services;
 
+/// <summary>
+/// İlan oluşturma, güncelleme, yetki kontrollü silme, arama/filtreleme ve fotoğraf saklama
+/// iş kurallarını yürüten servis sınıfı.
+/// </summary>
 public sealed class IlanServisi
 {
     private readonly IlanDeposu _ilanDeposu;
@@ -130,6 +134,10 @@ public sealed class IlanServisi
     }
 }
 
+/// <summary>
+/// İlanlara gelen teklifleri, karşılıklı pazarlık (karşı teklif) adımlarını ve
+/// ihtiyaç–satış eşleşme önerilerini yöneten iş katmanı servisi.
+/// </summary>
 public sealed class TeklifVeEslesmeServisi
 {
     private readonly TeklifDeposu _depo;
@@ -208,6 +216,10 @@ public sealed class TeklifVeEslesmeServisi
         _depo.EslesmeleriBulAsync(kullaniciId, iptal);
 }
 
+/// <summary>
+/// Kampüs içi elden teslim siparişlerini, karşılıklı onay sürecini, mesajlaşmayı,
+/// favorileri, 1–5 yıldızlı satıcı değerlendirmelerini ve bildirimleri yöneten servis sınıfı.
+/// </summary>
 public sealed class SiparisVeMesajServisi
 {
     private readonly SiparisVeMesajDeposu _depo;
@@ -330,6 +342,10 @@ public sealed class SiparisVeMesajServisi
         _depo.BildirimleriOkunduYapAsync(kullaniciId, bildirimId, iptal);
 }
 
+/// <summary>
+/// Satıcı liderlik tablosu, kategori analizleri ve yönetici paneli işlemlerini
+/// (rol doğrulamalı kategori ekleme dahil) yürüten iş katmanı servisi.
+/// </summary>
 public sealed class RaporVeYonetimServisi
 {
     private readonly RaporVeYonetimDeposu _raporDeposu;

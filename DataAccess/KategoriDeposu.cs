@@ -5,7 +5,8 @@ using Microsoft.Data.SqlClient;
 namespace MakuPazar.Core.DataAccess;
 
 /// <summary>
-/// Kategoriler tablosu icin Stored Procedure tabanli ADO.NET veri erisim sinifi.
+/// <c>dbo.Kategoriler</c> tablosu için Stored Procedure tabanlı ADO.NET veri erişim sınıfı.
+/// Aktif kategorilerin listelenmesi ve yönetici tarafından yeni kategori eklenmesi işlemlerini yürütür.
 /// </summary>
 public sealed class KategoriDeposu
 {

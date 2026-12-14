@@ -4,6 +4,10 @@ using Microsoft.Data.SqlClient;
 
 namespace MakuPazar.Core.DataAccess;
 
+/// <summary>
+/// <c>dbo.Teklifler</c> tablosu ve akıllı ilan eşleştirme sorguları için ADO.NET veri erişim sınıfı.
+/// Teklif gönderme, karşılıklı pazarlık (karşı teklif), kabul/red ve ihtiyaç-satış eşleşmelerini yönetir.
+/// </summary>
 public sealed class TeklifDeposu
 {
     private readonly VeritabaniBaglantisi _veritabani;

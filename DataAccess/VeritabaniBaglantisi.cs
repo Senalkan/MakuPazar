@@ -4,7 +4,9 @@ using Microsoft.Data.SqlClient;
 namespace MakuPazar.Core.DataAccess;
 
 /// <summary>
-/// ADO.NET tabanli merkezi SQL Server baglanti ve transaction yoneticisi.
+/// ADO.NET tabanlı merkezi SQL Server bağlantı ve transaction (işlem) yöneticisi.
+/// Tüm veri erişim sınıfları veritabanına bu sınıf üzerinden bağlanır;
+/// böylece bağlantı yönetimi, parametreli komut üretimi ve atomik işlemler tek merkezde toplanır.
 /// </summary>
 public sealed class VeritabaniBaglantisi
 {
@@ -20,6 +22,7 @@ public sealed class VeritabaniBaglantisi
 
     public SqlConnection BaglantiOlustur() => new(_baglantiCumlesi);
 
+    /// <summary>SQL Server'a yeni ve açık bir asenkron bağlantı döndürür.</summary>
     public async Task<SqlConnection> AcikBaglantiAlAsync(CancellationToken iptal = default)
     {
         var baglanti = BaglantiOlustur();
@@ -28,7 +31,7 @@ public sealed class VeritabaniBaglantisi
     }
 
     /// <summary>
-    /// Veritabani erisilebilirligini ve sunucu surumunu test eder.
+    /// Veritabanı erişilebilirliğini ve aktif sunucu/veritabanı adını test eder.
     /// </summary>
     public async Task<(bool Baglandi, string Detay)> BaglantiTestEtAsync(CancellationToken iptal = default)
     {
@@ -46,7 +49,9 @@ public sealed class VeritabaniBaglantisi
     }
 
     /// <summary>
-    /// Stored Procedure komutu olusturur (SQL Injection'a karsi parametreli yapi).
+    /// Stored Procedure (Saklı Yordam) çalıştırmak üzere parametreli <see cref="SqlCommand"/> nesnesi oluşturur.
+    /// Doğrudan string birleştirme yerine <see cref="CommandType.StoredProcedure"/> ve <c>SqlParameter</c>
+    /// kullanıldığı için SQL Injection saldırılarına karşı güvenli bir yapı sağlar.
     /// </summary>
     public static SqlCommand ProsedurKomutuOlustur(
         SqlConnection baglanti,
@@ -61,7 +66,9 @@ public sealed class VeritabaniBaglantisi
     }
 
     /// <summary>
-    /// Veritabani islemlerini atomik Transaction blogu icerisinde calistirir.
+    /// Veritabanı yazma işlemlerini ACID (Atomiklik, Tutarlılık, Yalıtım, Kalıcılık) ilkesine uygun
+    /// bir <see cref="SqlTransaction"/> bloğu içinde çalıştırır.
+    /// İşlem başarılı olursa <c>Commit</c> ile kalıcı hale getirir; hata oluşursa <c>Rollback</c> ile tüm adımları geri alır.
     /// </summary>
     public async Task<T> TransactionIleCalistirAsync<T>(
         Func<SqlConnection, SqlTransaction, Task<T>> islemFunc,
