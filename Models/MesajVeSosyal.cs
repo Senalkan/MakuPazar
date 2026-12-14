@@ -22,6 +22,11 @@ public sealed class Mesaj
     public string Icerik { get; set; } = string.Empty;
     public bool OkunduMu { get; set; }
     public DateTime GonderimTarihi { get; set; }
+
+    // Sinif diyagrami ve gezinim iliskileri
+    public Kullanici? Gonderen { get; set; }
+    public Kullanici? Alici { get; set; }
+    public Ilan? Ilan { get; set; }
 }
 
 public sealed class Degerlendirme
@@ -33,6 +38,10 @@ public sealed class Degerlendirme
     public byte Puan { get; set; }
     public string? Yorum { get; set; }
     public DateTime OlusturmaTarihi { get; set; }
+
+    // Sinif diyagrami ve gezinim iliskileri
+    public Siparis? Siparis { get; set; }
+    public Kullanici? Degerlendiren { get; set; }
 }
 
 public sealed class Bildirim
@@ -44,6 +53,9 @@ public sealed class Bildirim
     public string BildirimTuru { get; set; } = string.Empty;
     public bool OkunduMu { get; set; }
     public DateTime OlusturmaTarihi { get; set; }
+
+    // Sinif diyagrami ve gezinim iliskileri
+    public Kullanici? Kullanici { get; set; }
 }
 
 public sealed class SaticiSiralamasiOgesi

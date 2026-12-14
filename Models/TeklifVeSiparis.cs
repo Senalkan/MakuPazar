@@ -41,6 +41,11 @@ public sealed class Teklif
     public int KarsiTeklifSayisi { get; set; }
     public int? OlusturulanSiparisId { get; set; }
 
+    // Sinif diyagrami ve gezinim iliskileri
+    public Ilan? Ilan { get; set; }
+    public Ilan? SunulanIlan { get; set; }
+    public Kullanici? TeklifVeren { get; set; }
+
     /// <summary>Teklifin son hâli belirtilen kullanıcıya mı ait?</summary>
     public bool SonTeklifSahibiMi(int kullaniciId) =>
         (SonTeklifVerenId ?? TeklifVerenId) == kullaniciId;
@@ -94,6 +99,11 @@ public sealed class Siparis
     public DateTime? AliciOnayTarihi { get; set; }
     public DateTime? SaticiOnayTarihi { get; set; }
     public DateTime? OnaySonTarihi { get; set; }
+
+    // Sinif diyagrami ve gezinim iliskileri
+    public Ilan? Ilan { get; set; }
+    public Kullanici? Alici { get; set; }
+    public Kullanici? Satici { get; set; }
 
     public bool KarsilikliOnaylandiMi => AliciOnayladiMi && SaticiOnayladiMi;
 }

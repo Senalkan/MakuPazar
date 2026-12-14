@@ -62,6 +62,8 @@ public sealed class Ilan
     public DateTime? GuncellemeTarihi { get; set; }
     public string? KapakFotoYolu { get; set; }
     public bool FavorideMi { get; set; }
+    public Kullanici? Kullanici { get; set; }
+    public Kategori? Kategori { get; set; }
     public List<IlanFotografi> Fotograflar { get; set; } = new();
 
     public decimal GosterilenTutar => Fiyat ?? MaksimumButce ?? 0m;

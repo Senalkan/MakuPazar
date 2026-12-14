@@ -1,0 +1,96 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ClassDiagram MajorVersion="1" MinorVersion="1">
+  <Class Name="MakuPazar.Core.Models.Kategori">
+    <Position X="5.5" Y="1.25" Width="1.75" />
+    <TypeIdentifier>
+      <HashCode>ACAAAAAAAAAAEAAAAAAQAAAEAgAAAAAAAAAAAIAAAAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\Kategori.cs</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Kullanici">
+    <Position X="1.75" Y="6.75" Width="2" />
+    <TypeIdentifier>
+      <HashCode>gAEAAAAAAQAIECEAAAAAAgAAAAAgIgAAAAAAAAAAAAI=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\Kullanici.cs</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Bildirim">
+    <Position X="4.25" Y="12.5" Width="2" />
+    <TypeIdentifier>
+      <HashCode>ECBAgAAAAAAAAAEIAAAAAAAAEAgAAAAAAAAAAAAAAAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\MesajVeSosyal.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Kullanici" />
+    </ShowAsAssociation>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Ilan">
+    <Position X="9.25" Y="0.5" Width="2.25" />
+    <TypeIdentifier>
+      <HashCode>ACEAgBACEAQAACEoASAQAAACEgAEAAAAAAABQIAAgAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\Ilan.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Kullanici" />
+      <Property Name="Kategori" />
+    </ShowAsAssociation>
+    <ShowAsCollectionAssociation>
+      <Property Name="Fotograflar" />
+    </ShowAsCollectionAssociation>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.IlanFotografi">
+    <Position X="10.5" Y="6.75" Width="2" />
+    <TypeIdentifier>
+      <HashCode>QAAAAAAAAAAAAAAAAAAAAAAAAAgAgCAAAAAAQAAAAAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\Ilan.cs</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Mesaj">
+    <Position X="8.25" Y="12.25" Width="2" />
+    <TypeIdentifier>
+      <HashCode>GAAAAAAAAAAIABAAAAEAAIAAgAAAAAIAAAAA4AgAEAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\MesajVeSosyal.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Gonderen" />
+      <Property Name="Alici" />
+      <Property Name="Ilan" />
+    </ShowAsAssociation>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Teklif">
+    <Position X="13.5" Y="1" Width="2.25" />
+    <TypeIdentifier>
+      <HashCode>ADAKCAAACAAAAAAAIIgAAAAAJABAIAIAAEAg4YAACAg=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\TeklifVeSiparis.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Ilan" />
+      <Property Name="SunulanIlan" />
+      <Property Name="TeklifVeren" />
+    </ShowAsAssociation>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Siparis">
+    <Position X="14.25" Y="10.5" Width="2.25" />
+    <TypeIdentifier>
+      <HashCode>CCEAEAEASAAAAAAAAKAAAIAAAAgAAAJAAgAEYAAAmAg=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\TeklifVeSiparis.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Ilan" />
+      <Property Name="Alici" />
+      <Property Name="Satici" />
+    </ShowAsAssociation>
+  </Class>
+  <Class Name="MakuPazar.Core.Models.Degerlendirme">
+    <Position X="17.5" Y="7.75" Width="2" />
+    <TypeIdentifier>
+      <HashCode>ACAAAAAAAAAAAgEAAAAAAAABAAAAEAAAQAAAAAAAsAA=</HashCode>
+      <FileName>C:\Users\alkan\.gemini\antigravity\scratch\MakuPazar\Models\MesajVeSosyal.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Property Name="Siparis" />
+      <Property Name="Degerlendiren" />
+    </ShowAsAssociation>
+  </Class>
+  <Font Name="Segoe UI" Size="9" />
+</ClassDiagram>
