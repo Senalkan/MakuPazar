@@ -1,4 +1,6 @@
 using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Text.Json;
 using MakuPazar.Core.Models;
 using MakuPazar.Core.Services;
 using MakuPazar.WinForms.UI;
@@ -50,6 +52,8 @@ public sealed class MesajSiparisKontrolu : UserControl
 
     private readonly TextBox _txtMesaj = new();
     private readonly ModernButon _btnGonder = new();
+    private readonly ModernButon _btnMesajlariTemizle = new();
+    private readonly ContextMenuStrip _mesajSagTikMenu = new();
 
     private readonly DataGridView _dgvSiparisler = new();
     private readonly ModernButon _btnOnayla = new();
@@ -59,6 +63,18 @@ public sealed class MesajSiparisKontrolu : UserControl
     private readonly Label _lblSiparisBilgi = new();
     private readonly Label _lblSohbetBaslik = new();
     private readonly MesajSiparisBolumu _bolum;
+
+    private static readonly CultureInfo TrKultur = CultureInfo.GetCultureInfo("tr-TR");
+    private static readonly string SohbetTemizlikDosyasi = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "MakuPazar",
+        "sohbet_temizlik.json");
+
+    private sealed class SohbetTemizlikVerisi
+    {
+        public Dictionary<string, DateTime> TemizlenmeTarihleri { get; set; } = new();
+        public HashSet<string> GizlenenMesajAnahtarlari { get; set; } = new();
+    }
 
     private readonly NeonBosDurum _siparisBos = new()
     {
@@ -131,35 +147,80 @@ public sealed class MesajSiparisKontrolu : UserControl
         };
 
         // --- SOL: Kişi Listesi ---
+        var lblKisilerBaslik = new Label
+        {
+            Text = "💬 Sohbetler",
+            Dock = DockStyle.Top,
+            Height = 38,
+            ForeColor = TemaRenkleri.MetinKoyu,
+            Font = TemaRenkleri.AltBaslikFont(10.5f),
+            Padding = new Padding(8, 0, 0, 0),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+
         _lstKisiler.Dock = DockStyle.Fill;
         _lstKisiler.BackColor = TemaRenkleri.KartArkaPlan;
         _lstKisiler.ForeColor = TemaRenkleri.MetinKoyu;
         _lstKisiler.BorderStyle = BorderStyle.None;
         _lstKisiler.Font = TemaRenkleri.GovdeFont(10f);
         _lstKisiler.DrawMode = DrawMode.OwnerDrawFixed;
-        _lstKisiler.ItemHeight = 56;
+        _lstKisiler.ItemHeight = 58;
         _lstKisiler.IntegralHeight = false;
         _lstKisiler.DrawItem += KisileriCiz;
         _lstKisiler.SelectedIndexChanged += async (_, _) => await KisiSecildiAsync();
 
         _kisilerBos.Dock = DockStyle.Fill;
-        _kisilerBos.BringToFront();
         _kisilerBos.Visible = false;
 
-        solKart.Controls.Add(_lstKisiler);
-        solKart.Controls.Add(_kisilerBos);
+        var kisiListeAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.KartArkaPlan };
+        kisiListeAlani.Controls.Add(_lstKisiler);
+        kisiListeAlani.Controls.Add(_kisilerBos);
+        _kisilerBos.BringToFront();
 
-        // Başlık
-        _lblSohbetBaslik.Text = "Sohbet";
-        _lblSohbetBaslik.Dock = DockStyle.Top;
-        _lblSohbetBaslik.Height = 36;
+        solKart.Controls.Add(kisiListeAlani);
+        solKart.Controls.Add(lblKisilerBaslik);
+
+        // --- SAĞ ÜST: Seçili Sohbet Başlığı + Mesajları Temizle Butonu ---
+        var sohbetUstBar = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 44,
+            Padding = new Padding(8, 4, 6, 6),
+            BackColor = TemaRenkleri.KartArkaPlan
+        };
+        sohbetUstBar.Paint += (_, e) =>
+        {
+            using var cizgi = new Pen(TemaRenkleri.Kenarlik, 1f);
+            e.Graphics.DrawLine(cizgi, 6, sohbetUstBar.Height - 1, sohbetUstBar.Width - 6, sohbetUstBar.Height - 1);
+        };
+
+        _lblSohbetBaslik.Text = "Sohbet seçilmedi";
+        _lblSohbetBaslik.Dock = DockStyle.Fill;
         _lblSohbetBaslik.ForeColor = TemaRenkleri.MetinKoyu;
-        _lblSohbetBaslik.Font = TemaRenkleri.AltBaslikFont(11f);
-        _lblSohbetBaslik.Padding = new Padding(8, 0, 0, 0);
+        _lblSohbetBaslik.Font = TemaRenkleri.AltBaslikFont(10.5f);
         _lblSohbetBaslik.TextAlign = ContentAlignment.MiddleLeft;
-        solKart.Controls.Add(_lblSohbetBaslik);
+        _lblSohbetBaslik.AutoEllipsis = true;
 
-        // --- SAĞ: Mesaj Listesi ---
+        _btnMesajlariTemizle.Text = "🧹 Mesajları Temizle";
+        _btnMesajlariTemizle.Size = new Size(156, 32);
+        _btnMesajlariTemizle.Dock = DockStyle.Right;
+        _btnMesajlariTemizle.Font = TemaRenkleri.AltBaslikFont(8.75f);
+        _btnMesajlariTemizle.NormalRenk = TemaRenkleri.LacivertKoyu;
+        _btnMesajlariTemizle.HoverRenk = TemaRenkleri.Hata;
+        _btnMesajlariTemizle.Visible = false;
+        _btnMesajlariTemizle.Click += async (_, _) => await SohbetiTemizleAsync();
+
+        sohbetUstBar.Controls.Add(_lblSohbetBaslik);
+        sohbetUstBar.Controls.Add(_btnMesajlariTemizle);
+
+        // --- SAĞ: Mesaj Listesi + Sağ Tık Temizleme Menüsü ---
+        var mnuSeciliSil = new ToolStripMenuItem("🗑 Seçili Mesajı Kutudan Kaldır");
+        mnuSeciliSil.Click += async (_, _) => await SeciliMesajiGizleAsync();
+        var mnuTumunuTemizle = new ToolStripMenuItem("🧹 Tüm Mesaj Kutusunu Temizle");
+        mnuTumunuTemizle.Click += async (_, _) => await SohbetiTemizleAsync();
+        _mesajSagTikMenu.Items.Add(mnuSeciliSil);
+        _mesajSagTikMenu.Items.Add(mnuTumunuTemizle);
+
         _lstMesajlar.Dock = DockStyle.Fill;
         _lstMesajlar.BackColor = TemaRenkleri.GirdiArkaPlan;
         _lstMesajlar.ForeColor = TemaRenkleri.MetinKoyu;
@@ -167,15 +228,26 @@ public sealed class MesajSiparisKontrolu : UserControl
         _lstMesajlar.Font = TemaRenkleri.GovdeFont(10f);
         _lstMesajlar.IntegralHeight = false;
         _lstMesajlar.DrawMode = DrawMode.OwnerDrawFixed;
-        _lstMesajlar.ItemHeight = 48;
+        _lstMesajlar.ItemHeight = 62;
+        _lstMesajlar.ContextMenuStrip = _mesajSagTikMenu;
         _lstMesajlar.DrawItem += MesajlariCiz;
+        _lstMesajlar.MouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                int idx = _lstMesajlar.IndexFromPoint(e.Location);
+                if (idx >= 0 && idx < _lstMesajlar.Items.Count)
+                    _lstMesajlar.SelectedIndex = idx;
+            }
+        };
 
         _mesajBos.Dock = DockStyle.Fill;
-        _mesajBos.BringToFront();
-        _mesajBos.Visible = false;
+        _mesajBos.Visible = true;
 
-        sagKart.Controls.Add(_lstMesajlar);
-        sagKart.Controls.Add(_mesajBos);
+        var mesajListeAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.GirdiArkaPlan };
+        mesajListeAlani.Controls.Add(_lstMesajlar);
+        mesajListeAlani.Controls.Add(_mesajBos);
+        _mesajBos.BringToFront();
 
         // Mesaj gönderimi
         var gonderBar = new Panel
@@ -186,22 +258,32 @@ public sealed class MesajSiparisKontrolu : UserControl
             BackColor = TemaRenkleri.KartArkaPlan
         };
 
-        _txtMesaj.PlaceholderText = "Mesajınızı yazın...";
+        _txtMesaj.PlaceholderText = "Mesajınızı yazın... (Göndermek için Enter)";
         _txtMesaj.BackColor = TemaRenkleri.GirdiArkaPlan;
         _txtMesaj.ForeColor = TemaRenkleri.MetinKoyu;
         _txtMesaj.BorderStyle = BorderStyle.FixedSingle;
         _txtMesaj.Font = TemaRenkleri.GovdeFont(10f);
         _txtMesaj.Dock = DockStyle.Fill;
+        _txtMesaj.KeyDown += async (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                await MesajGonderAsync();
+            }
+        };
 
-        _btnGonder.Text = "Gönder";
-        _btnGonder.Width = 104;
+        _btnGonder.Text = "Gönder ➤";
+        _btnGonder.Width = 110;
         _btnGonder.Dock = DockStyle.Right;
         _btnGonder.Click += async (_, _) => await MesajGonderAsync();
 
         gonderBar.Controls.Add(_txtMesaj);
         gonderBar.Controls.Add(_btnGonder);
 
+        sagKart.Controls.Add(mesajListeAlani);
         sagKart.Controls.Add(gonderBar);
+        sagKart.Controls.Add(sohbetUstBar);
 
         mesajIzgara.Controls.Add(solKart, 0, 0);
         mesajIzgara.Controls.Add(sagKart, 1, 0);
@@ -340,10 +422,27 @@ public sealed class MesajSiparisKontrolu : UserControl
         }
 
         int metinSol = avatar.Right + 10;
-        int metinGenislik = Math.Max(30, alan.Right - metinSol - 10);
+        string kisaTarih = KisaTarihMetni(kisi.SonMesajTarihi);
+        int sagPay = kisi.OkunmamisSayisi > 0 ? 74 : 54;
+        int metinGenislik = Math.Max(30, alan.Right - metinSol - sagPay);
+
+        bool temizlenmisGorunum = false;
+        if (_oturum.AktifKullanici is not null)
+        {
+            var temizlik = TemizlikVerisiYukle();
+            string anahtar = $"{_oturum.AktifKullanici.KullaniciId}:{kisi.KarsiTarafId}";
+            if (temizlik.TemizlenmeTarihleri.TryGetValue(anahtar, out var temizTarihi) &&
+                kisi.SonMesajTarihi <= temizTarihi)
+            {
+                temizlenmisGorunum = true;
+            }
+        }
+
+        string altOnizleme = temizlenmisGorunum ? "Mesaj kutusu temizlendi" : kisi.SonMesajIcerik;
 
         using (var adFont = TemaRenkleri.AltBaslikFont(9.5f))
         using (var mesajFont = TemaRenkleri.KucukFont(8.5f))
+        using (var tarihFont = TemaRenkleri.KucukFont(7.75f))
         {
             TextRenderer.DrawText(
                 g,
@@ -355,11 +454,21 @@ public sealed class MesajSiparisKontrolu : UserControl
 
             TextRenderer.DrawText(
                 g,
-                kisi.SonMesajIcerik,
+                altOnizleme,
                 mesajFont,
-                new Rectangle(metinSol, alan.Top + 28, metinGenislik, 18),
+                new Rectangle(metinSol, alan.Top + 28, alan.Right - metinSol - 12, 18),
                 TemaRenkleri.MetinSoluk,
                 TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+            int tarihSag = kisi.OkunmamisSayisi > 0 ? alan.Right - 30 : alan.Right - 8;
+            var tarihKutu = new Rectangle(tarihSag - 52, alan.Top + 7, 52, 16);
+            TextRenderer.DrawText(
+                g,
+                kisaTarih,
+                tarihFont,
+                tarihKutu,
+                TemaRenkleri.MetinSoluk,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
         if (kisi.OkunmamisSayisi > 0)
@@ -397,65 +506,108 @@ public sealed class MesajSiparisKontrolu : UserControl
     private void MesajlariCiz(object? sender, DrawItemEventArgs e)
     {
         if (e.Index < 0 || e.Index >= _lstMesajlar.Items.Count) return;
-
-        if (_lstMesajlar.Items[e.Index] is not string mesaj) return;
+        if (_lstMesajlar.Items[e.Index] is not Mesaj m) return;
 
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        bool secili = (e.State & DrawItemState.Selected) != 0;
-        var satirRect = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 2, e.Bounds.Width - 10, e.Bounds.Height - 6);
-
-        // Tarih ve mesajı ayır
-        string temizTarih = "";
-        string mesajIcerik = mesaj;
-
-        int baslangicIdx = mesaj.IndexOf('[');
-        int bitisIdx = mesaj.IndexOf(']');
-        if (baslangicIdx >= 0 && bitisIdx > baslangicIdx)
-        {
-            temizTarih = mesaj.Substring(baslangicIdx + 1, bitisIdx - baslangicIdx - 1);
-            mesajIcerik = mesaj.Substring(bitisIdx + 2).TrimStart(' ');
-        }
-
-        using (var disZemin = new SolidBrush(TemaRenkleri.KartArkaPlan))
+        using (var disZemin = new SolidBrush(TemaRenkleri.GirdiArkaPlan))
         {
             g.FillRectangle(disZemin, e.Bounds);
         }
 
-        Color arkaPlanRengi = secili
-            ? TemaRenkleri.AcikMor
-            : TemaRenkleri.GirdiArkaPlan;
+        bool secili = (e.State & DrawItemState.Selected) != 0;
+        bool benimMesajim = _oturum.AktifKullanici is not null &&
+                            m.GonderenId == _oturum.AktifKullanici.KullaniciId;
 
-        using (var balonYolu = YuvarlakKartPanel.YuvarlakDikdortgenYolu(satirRect, 9))
+        int kullanilabilirGenislik = Math.Max(140, e.Bounds.Width - 20);
+        int balonGenislik = Math.Max(220, Math.Min(560, (int)(kullanilabilirGenislik * 0.78)));
+        int balonX = benimMesajim
+            ? Math.Max(e.Bounds.X + 8, e.Bounds.Right - balonGenislik - 12)
+            : e.Bounds.X + 10;
+
+        var balonRect = new Rectangle(balonX, e.Bounds.Y + 4, balonGenislik, Math.Max(28, e.Bounds.Height - 8));
+
+        Color arkaPlanRengi = benimMesajim
+            ? TemaRenkleri.AcikMor
+            : TemaRenkleri.KartArkaPlan;
+
+        Color kenarRengi = secili
+            ? TemaRenkleri.Basari
+            : (benimMesajim ? TemaRenkleri.Mor : TemaRenkleri.Kenarlik);
+
+        using (var balonYolu = YuvarlakKartPanel.YuvarlakDikdortgenYolu(balonRect, 11))
         {
             using var zemin = new SolidBrush(arkaPlanRengi);
             g.FillPath(zemin, balonYolu);
-            using var kenar = new Pen(secili ? TemaRenkleri.Mor : TemaRenkleri.Kenarlik, 1f);
+            using var kenar = new Pen(kenarRengi, secili ? 1.7f : 1.1f);
             g.DrawPath(kenar, balonYolu);
         }
 
-        using (var vurgu = new SolidBrush(e.Index % 2 == 0 ? TemaRenkleri.Mor : TemaRenkleri.VurguIkincil))
+        Color seritRengi = benimMesajim ? TemaRenkleri.Mor : TemaRenkleri.VurguIkincil;
+        int seritX = benimMesajim ? balonRect.Right - 4 : balonRect.X + 1;
+        using (var vurgu = new SolidBrush(seritRengi))
         {
-            g.FillRectangle(vurgu, satirRect.X + 1, satirRect.Y + 6, 3, Math.Max(6, satirRect.Height - 12));
+            g.FillRectangle(vurgu, seritX, balonRect.Y + 8, 3, Math.Max(8, balonRect.Height - 16));
         }
 
-        int tarihX = satirRect.X + 10;
-        if (!string.IsNullOrWhiteSpace(temizTarih))
-        {
-            using var tarihFont = TemaRenkleri.KucukFont(8f);
-            Size tarihBoyut = TextRenderer.MeasureText(temizTarih, tarihFont);
-            Rectangle tarihRect = new Rectangle(tarihX, satirRect.Top + 4, tarihBoyut.Width, tarihBoyut.Height);
-            using var tarihBrush = new SolidBrush(TemaRenkleri.MetinSoluk);
-            g.DrawString(temizTarih, tarihFont, tarihBrush, tarihRect, StringFormat.GenericDefault);
-            tarihX += tarihBoyut.Width + 8;
-        }
+        string gonderenEtiket = benimMesajim ? "Sen" : m.GonderenAdSoyad;
+        string tarihMetni = AkilliTarihMetni(m.GonderimTarihi);
 
-        Rectangle mesajRect = new Rectangle(tarihX, satirRect.Top + 2, Math.Max(50, satirRect.Width - tarihX - 6), satirRect.Height - 4);
-        using var mesajBrush = new SolidBrush(TemaRenkleri.MetinKoyu);
+        using var ustFont = TemaRenkleri.AltBaslikFont(8f);
+        using var tarihFont = TemaRenkleri.KucukFont(8f);
         using var mesajFont = TemaRenkleri.GovdeFont(9.5f);
-        StringFormat sf = new StringFormat { LineAlignment = StringAlignment.Center };
-        g.DrawString(mesajIcerik, mesajFont, mesajBrush, mesajRect, sf);
+
+        int icSol = balonRect.X + 12;
+        int icGenislik = Math.Max(60, balonRect.Width - 24);
+
+        TextRenderer.DrawText(
+            g,
+            gonderenEtiket,
+            ustFont,
+            new Rectangle(icSol, balonRect.Top + 5, icGenislik / 2, 16),
+            seritRengi,
+            TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+        TextRenderer.DrawText(
+            g,
+            tarihMetni,
+            tarihFont,
+            new Rectangle(icSol + icGenislik / 2 - 10, balonRect.Top + 5, icGenislik / 2 + 10, 16),
+            TemaRenkleri.MetinSoluk,
+            TextFormatFlags.Right | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+        TextRenderer.DrawText(
+            g,
+            m.Icerik,
+            mesajFont,
+            new Rectangle(icSol, balonRect.Top + 23, icGenislik, balonRect.Height - 27),
+            TemaRenkleri.MetinKoyu,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+    }
+
+    private static string AkilliTarihMetni(DateTime tarih)
+    {
+        DateTime bugun = DateTime.Now.Date;
+        if (tarih.Date == bugun)
+            return $"Bugün • {tarih:HH:mm}";
+        if (tarih.Date == bugun.AddDays(-1))
+            return $"Dün • {tarih:HH:mm}";
+        if (tarih.Year == bugun.Year)
+            return $"{tarih.ToString("dd MMMM", TrKultur)} • {tarih:HH:mm}";
+
+        return $"{tarih:dd.MM.yyyy} • {tarih:HH:mm}";
+    }
+
+    private static string KisaTarihMetni(DateTime tarih)
+    {
+        DateTime bugun = DateTime.Now.Date;
+        if (tarih.Date == bugun)
+            return $"{tarih:HH:mm}";
+        if (tarih.Date == bugun.AddDays(-1))
+            return "Dün";
+
+        return tarih.ToString("dd MMM", TrKultur);
     }
 
     private async Task KisiSecildiAsync()
@@ -468,22 +620,42 @@ public sealed class MesajSiparisKontrolu : UserControl
         _kisilerBos.Visible = false;
         _mesajBos.Visible = false;
         _lstMesajlar.Visible = true;
-        _lblSohbetBaslik.Text = $"{kisi.KarsiTarafAdSoyad} ({kisi.KarsiTarafBolum})";
+        _lblSohbetBaslik.Text = $"💬 {kisi.KarsiTarafAdSoyad}  •  {kisi.KarsiTarafBolum}";
         await MesajlariYukleAsync(kisi.KarsiTarafId);
     }
 
     private async Task MesajlariYukleAsync(int karsiTarafId)
     {
         if (_oturum.AktifKullanici is null) return;
-        var mesajlar = await _servis.MesajGecmisiniGetirAsync(_oturum.AktifKullanici.KullaniciId, karsiTarafId);
+        int aktifId = _oturum.AktifKullanici.KullaniciId;
+        var mesajlar = await _servis.MesajGecmisiniGetirAsync(aktifId, karsiTarafId);
+
+        var temizlik = TemizlikVerisiYukle();
+        string sohbetAnahtari = $"{aktifId}:{karsiTarafId}";
+        temizlik.TemizlenmeTarihleri.TryGetValue(sohbetAnahtari, out var kesimTarihi);
+
         _lstMesajlar.Items.Clear();
         foreach (var m in mesajlar)
         {
-            string tarihStr = m.GonderimTarihi.ToString("gg')'AA 'y'yyyy ' 'HH':'mm");
-            _lstMesajlar.Items.Add($"[{tarihStr}] {m.Icerik}");
+            if (kesimTarihi != default && m.GonderimTarihi <= kesimTarihi)
+                continue;
+            if (temizlik.GizlenenMesajAnahtarlari.Contains($"{aktifId}:{m.MesajId}"))
+                continue;
+
+            _lstMesajlar.Items.Add(m);
         }
-        _mesajBos.Visible = _lstMesajlar.Items.Count == 0;
-        if (_lstMesajlar.Items.Count > 0)
+
+        bool bos = _lstMesajlar.Items.Count == 0;
+        _btnMesajlariTemizle.Visible = !bos;
+        _mesajBos.Baslik = kesimTarihi != default && mesajlar.Count > 0
+            ? "Mesaj kutusu temizlendi"
+            : "Henüz mesaj yok";
+        _mesajBos.AltBaslik = kesimTarihi != default && mesajlar.Count > 0
+            ? "Yeni bir mesaj gönderdiğinizde konuşma buradan devam eder."
+            : "Aşağıdan ilk mesajınızı yazarak sohbete başlayın.";
+        _mesajBos.Visible = bos;
+
+        if (!bos)
         {
             _lstMesajlar.TopIndex = _lstMesajlar.Items.Count - 1;
             _lstMesajlar.BringToFront();
@@ -491,6 +663,90 @@ public sealed class MesajSiparisKontrolu : UserControl
         else
         {
             _mesajBos.BringToFront();
+        }
+    }
+
+    private async Task SohbetiTemizleAsync()
+    {
+        if (_oturum.AktifKullanici is null || !_seciliKarsiTarafId.HasValue)
+            return;
+
+        if (_lstMesajlar.Items.Count == 0)
+            return;
+
+        var onay = MessageBox.Show(
+            this,
+            "Bu sohbetteki mesaj kutusunu temizlemek istiyor musunuz?",
+            "Mesajları Temizle",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (onay != DialogResult.Yes)
+            return;
+
+        DateTime sonTarih = DateTime.Now;
+        foreach (var oge in _lstMesajlar.Items)
+        {
+            if (oge is Mesaj m && m.GonderimTarihi > sonTarih)
+                sonTarih = m.GonderimTarihi;
+        }
+
+        var temizlik = TemizlikVerisiYukle();
+        string sohbetAnahtari = $"{_oturum.AktifKullanici.KullaniciId}:{_seciliKarsiTarafId.Value}";
+        temizlik.TemizlenmeTarihleri[sohbetAnahtari] = sonTarih;
+        TemizlikVerisiKaydet(temizlik);
+
+        await MesajlariYukleAsync(_seciliKarsiTarafId.Value);
+        _lstKisiler.Invalidate();
+        ToastBildirim.Goster(this, "Mesajlar Temizlendi", "Sohbet kutusu temizlendi.");
+    }
+
+    private async Task SeciliMesajiGizleAsync()
+    {
+        if (_oturum.AktifKullanici is null || !_seciliKarsiTarafId.HasValue)
+            return;
+
+        if (_lstMesajlar.SelectedItem is not Mesaj secili)
+            return;
+
+        var temizlik = TemizlikVerisiYukle();
+        temizlik.GizlenenMesajAnahtarlari.Add($"{_oturum.AktifKullanici.KullaniciId}:{secili.MesajId}");
+        TemizlikVerisiKaydet(temizlik);
+
+        await MesajlariYukleAsync(_seciliKarsiTarafId.Value);
+        ToastBildirim.Goster(this, "Mesaj Kaldırıldı", "Seçili mesaj kutudan kaldırıldı.");
+    }
+
+    private static SohbetTemizlikVerisi TemizlikVerisiYukle()
+    {
+        try
+        {
+            if (File.Exists(SohbetTemizlikDosyasi))
+            {
+                string json = File.ReadAllText(SohbetTemizlikDosyasi);
+                return JsonSerializer.Deserialize<SohbetTemizlikVerisi>(json) ?? new SohbetTemizlikVerisi();
+            }
+        }
+        catch
+        {
+            // Okunamazsa varsayilan bos durum kullanilir.
+        }
+
+        return new SohbetTemizlikVerisi();
+    }
+
+    private static void TemizlikVerisiKaydet(SohbetTemizlikVerisi veri)
+    {
+        try
+        {
+            string? klasor = Path.GetDirectoryName(SohbetTemizlikDosyasi);
+            if (!string.IsNullOrWhiteSpace(klasor))
+                Directory.CreateDirectory(klasor);
+            File.WriteAllText(SohbetTemizlikDosyasi, JsonSerializer.Serialize(veri));
+        }
+        catch
+        {
+            // Yazilamazsa sessizce gec.
         }
     }
 

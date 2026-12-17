@@ -15,6 +15,7 @@ public sealed class UygulamaAyarlari
 /// </summary>
 public sealed class VeritabaniAyarlari
 {
+    // appsettings.json içindeki "BaglantiCumlesi" alanı JSON okunurken otomatik olarak bu get/set özelliğine dolar
     public string BaglantiCumlesi { get; set; } = string.Empty;
 }
 

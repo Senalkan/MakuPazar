@@ -17,6 +17,7 @@ public sealed class TeklifDeposu
         _veritabani = veritabani;
     }
 
+    // İlan için satın alma talebi / fiyat teklifini sp_TeklifGonder ile kaydedip oluşan TeklifId'yi döndürür
     public async Task<int> GonderAsync(TeklifGonderIstegi istek, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -39,6 +40,7 @@ public sealed class TeklifDeposu
         }, iptal);
     }
 
+    // Kullanıcının aldığı ve gönderdiği tüm teklifleri sp_KullaniciTeklifleriniGetir ile listeler
     public async Task<IReadOnlyList<Teklif>> KullaniciTeklifleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Teklif>();
@@ -76,6 +78,7 @@ public sealed class TeklifDeposu
         return liste;
     }
 
+    // Teklifi kabul/red olarak yanıtlar; kabul edilirse SP içinde sipariş oluşur ve @SonucMesaji Output ile döner
     public async Task<string> YanitlaAsync(int teklifId, int islemYapanId, string yeniDurum, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -95,6 +98,7 @@ public sealed class TeklifDeposu
         }, iptal);
     }
 
+    // Pazarlık sürecinde yeni fiyatla karşı teklif gönderir ve sırayı karşı tarafa geçirir
     public async Task<string> KarsiTeklifAsync(
         int teklifId,
         int islemYapanId,
@@ -120,6 +124,7 @@ public sealed class TeklifDeposu
         }, iptal);
     }
 
+    // Satış ilanlarıyla bütçesi ve kategorisi uyuşan ihtiyaç ilanlarını sp_IlanEslesmeleriniBul ile getirir
     public async Task<IReadOnlyList<IlanEslesme>> EslesmeleriBulAsync(int? kullaniciId = null, CancellationToken iptal = default)
     {
         var liste = new List<IlanEslesme>();

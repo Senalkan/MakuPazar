@@ -17,6 +17,7 @@ public sealed class KategoriDeposu
         _veritabani = veritabani;
     }
 
+    // Aktif kategorileri sp_KategorileriListele prosedürüyle SQL'den okuyup listeye doldurur
     public async Task<IReadOnlyList<Kategori>> ListeleAsync(bool sadeceAktifler = true, CancellationToken iptal = default)
     {
         var sonuc = new List<Kategori>();
@@ -44,6 +45,7 @@ public sealed class KategoriDeposu
         return sonuc;
     }
 
+    // Yönetici panelinden yeni kategoriyi sp_KategoriEkle prosedürüyle ekler ve yeni ID'yi döndürür
     public async Task<int> EkleAsync(string kategoriAdi, string? aciklama = null, string? ikonKodu = null, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);

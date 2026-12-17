@@ -11,7 +11,9 @@ namespace MakuPazar.Core.Services;
 /// </summary>
 public sealed class OturumBaglami
 {
+    // { get; private set; }: Aktif kullanıcı her ekrandan okunabilir (get), ama yalnızca OturumAc/OturumuKapat değiştirebilir (private set)
     public Kullanici? AktifKullanici { get; private set; }
+    // '=>' Sadece okunabilen hesaplanan özellikler: her çağrıldığında anlık durumu hesaplar
     public bool OturumAcikMi => AktifKullanici is not null;
     public bool YoneticiMi => string.Equals(AktifKullanici?.Rol, KullaniciRolleri.Yonetici, StringComparison.OrdinalIgnoreCase);
 

@@ -19,6 +19,7 @@ public sealed class TemelTestleri
     }
 
     /// <summary>PBKDF2-SHA256 özet üretimi ve doğru/yanlış şifre doğrulamasını test eder.</summary>
+    // [Fact] Attribute (Nitelik): xUnit test motoruna bu metodun çalıştırılacak bir birim testi olduğunu bildirir
     [Fact]
     public void SifreHashleyici_HashOlusturVeDogrula_BasariliOlmali()
     {

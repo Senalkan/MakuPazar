@@ -72,6 +72,7 @@ public sealed class Ilan
     public string IlanTuru { get; set; } = IlanTurleri.Satis;
     public string Baslik { get; set; } = string.Empty;
     public string Aciklama { get; set; } = string.Empty;
+    // Satış ilanında Fiyat dolu, İhtiyaç ilanında MaksimumButce dolu olduğu için ikisi de nullable (decimal?) tanımlıdır
     public decimal? Fiyat { get; set; }
     public decimal? MaksimumButce { get; set; }
     public string? UrunDurumu { get; set; }
@@ -82,12 +83,13 @@ public sealed class Ilan
     public string? KapakFotoYolu { get; set; }
     public bool FavorideMi { get; set; }
 
-    // İlişkisel gezinim (navigation) özellikleri
+    // İlişkisel gezinim (navigation) özellikleri — Class Diagram (.cd) üzerindeki bağlantı oklarını da üretir
     public Kullanici? Kullanici { get; set; }
     public Kategori? Kategori { get; set; }
     public List<IlanFotografi> Fotograflar { get; set; } = new();
 
     /// <summary>Satış ilanında fiyatı, ihtiyaç ilanında maksimum bütçeyi döndürür.</summary>
+    // '=>' Sadece okunabilen (get-only) hesaplanan özellik; '??' soldaki null ise sağdakine geçer
     public decimal GosterilenTutar => Fiyat ?? MaksimumButce ?? 0m;
 }
 
@@ -128,6 +130,7 @@ public sealed class IlanOlusturIstegi
     public string IlanTuru { get; set; } = IlanTurleri.Satis;
     public string Baslik { get; set; } = string.Empty;
     public string Aciklama { get; set; } = string.Empty;
+    // Satış ilanında Fiyat dolu, İhtiyaç ilanında MaksimumButce dolu olduğu için ikisi de nullable (decimal?) tanımlıdır
     public decimal? Fiyat { get; set; }
     public decimal? MaksimumButce { get; set; }
     public string? UrunDurumu { get; set; }
@@ -144,6 +147,7 @@ public sealed class IlanGuncelleIstegi
     public int KategoriId { get; set; }
     public string Baslik { get; set; } = string.Empty;
     public string Aciklama { get; set; } = string.Empty;
+    // Satış ilanında Fiyat dolu, İhtiyaç ilanında MaksimumButce dolu olduğu için ikisi de nullable (decimal?) tanımlıdır
     public decimal? Fiyat { get; set; }
     public decimal? MaksimumButce { get; set; }
     public string? UrunDurumu { get; set; }

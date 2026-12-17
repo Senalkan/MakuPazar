@@ -17,6 +17,7 @@ public sealed class SiparisVeMesajDeposu
         _veritabani = veritabani;
     }
 
+    // Yeni elden teslim siparişini sp_SiparisOlustur prosedürüyle oluşturur ve SiparisId döndürür
     public async Task<int> SiparisOlusturAsync(int ilanId, int aliciId, string teslimNoktasi, decimal? anlasilanTutar = null, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -37,6 +38,7 @@ public sealed class SiparisVeMesajDeposu
         }, iptal);
     }
 
+    // Siparişi Tamamlandi veya IptalEdildi yapar (Tamamlandi olunca SQL Trigger ilanı otomatik 'Satildi' yapar)
     public async Task SiparisDurumGuncelleAsync(int siparisId, int islemYapanId, string yeniDurum, CancellationToken iptal = default)
     {
         await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -53,6 +55,7 @@ public sealed class SiparisVeMesajDeposu
         }, iptal);
     }
 
+    // Alıcı veya satıcının karşılıklı sipariş onayını sp_SiparisOnayla ile kaydedip sonuç mesajını döndürür
     public async Task<string> SiparisOnaylaAsync(int siparisId, int kullaniciId, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -70,6 +73,7 @@ public sealed class SiparisVeMesajDeposu
         }, iptal);
     }
 
+    // Kullanıcının alıcı veya satıcı olduğu tüm siparişleri sp_KullaniciSiparisleriniGetir ile çeker
     public async Task<IReadOnlyList<Siparis>> KullaniciSiparisleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Siparis>();
@@ -106,6 +110,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // İki öğrenci arasındaki mesajı sp_MesajGonder prosedürüyle dbo.Mesajlar tablosuna ekler
     public async Task<int> MesajGonderAsync(int gonderenId, int aliciId, int? ilanId, string icerik, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -126,6 +131,7 @@ public sealed class SiparisVeMesajDeposu
         }, iptal);
     }
 
+    // Sol sohbet listesindeki konuştuğumuz kişileri ve okunmamış mesaj sayılarını getirir
     public async Task<IReadOnlyList<SohbetKisisi>> SohbetKisileriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<SohbetKisisi>();
@@ -149,6 +155,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // Seçilen kişiyle olan mesaj geçmişini getirir (ve okunmamış gelen mesajları SP içinde okundu işaretler)
     public async Task<IReadOnlyList<Mesaj>> MesajGecmisiniGetirAsync(int kullaniciId, int karsiTarafId, CancellationToken iptal = default)
     {
         var liste = new List<Mesaj>();
@@ -177,6 +184,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // İlan favorideyse çıkarır, değilse ekler; son durumu @FavorideMi Output parametresiyle döndürür
     public async Task<bool> FavoriEkleCikarAsync(int kullaniciId, int ilanId, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -190,6 +198,7 @@ public sealed class SiparisVeMesajDeposu
         return Convert.ToBoolean(cikti.Value);
     }
 
+    // Kullanıcının favorilediği aktif ilanları sp_FavorileriListele ile getirir
     public async Task<IReadOnlyList<Ilan>> FavorileriListeleAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Ilan>();
@@ -205,6 +214,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // Tamamlanan sipariş sonrası satıcıya verilen 1-5 yıldız puanı ve yorumu sp_DegerlendirmeEkle ile kaydeder
     public async Task DegerlendirmeEkleAsync(int siparisId, int degerlendirenId, byte puan, string? yorum, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -217,6 +227,7 @@ public sealed class SiparisVeMesajDeposu
         await komut.ExecuteNonQueryAsync(iptal);
     }
 
+    // Satıcının aldığı yıldız puanlarını ve yorumları sp_KullaniciDegerlendirmeleriniGetir ile okur
     public async Task<IReadOnlyList<Degerlendirme>> KullaniciDegerlendirmeleriniGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Degerlendirme>();
@@ -241,6 +252,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // Kullanıcıya düşen sistem/eşleşme/sipariş bildirimlerini sp_BildirimleriGetir ile listeler
     public async Task<IReadOnlyList<Bildirim>> BildirimleriGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         var liste = new List<Bildirim>();
@@ -265,6 +277,7 @@ public sealed class SiparisVeMesajDeposu
         return liste;
     }
 
+    // Bildirimleri okundu olarak işaretler (sp_BildirimleriOkunduYap)
     public async Task BildirimleriOkunduYapAsync(int kullaniciId, int? bildirimId = null, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);

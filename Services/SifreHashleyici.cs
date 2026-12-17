@@ -20,6 +20,7 @@ public static class SifreHashleyici
         if (string.IsNullOrWhiteSpace(sifre))
             throw new ArgumentException("Şifre boş olamaz.", nameof(sifre));
 
+        // Her kullanıcı için 16 byte rastgele tuz (salt) üretip şifreyi 100.000 tur PBKDF2-SHA256 ile hash'ler
         byte[] tuz = RandomNumberGenerator.GetBytes(TuzBoyutu);
         byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
             sifre,

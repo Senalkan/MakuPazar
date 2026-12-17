@@ -18,6 +18,7 @@ public sealed class KullaniciDeposu
         _veritabani = veritabani;
     }
 
+    // Yeni öğrenci kaydını sp_KullaniciKayit prosedürüyle ekler ve üretilen KullaniciId'yi döndürür
     public async Task<int> KayitEkleAsync(Kullanici kullanici, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -49,6 +50,7 @@ public sealed class KullaniciDeposu
         }, iptal);
     }
 
+    // Giriş ekranında öğrenci no veya e-posta ile kullanıcıyı (şifre hash'i dahil) sp_KullaniciGirisGetir'den okur
     public async Task<Kullanici?> GirisBilgisiGetirAsync(string girisBilgisi, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -64,6 +66,7 @@ public sealed class KullaniciDeposu
         return OkuyucudanKullaniciOlustur(okuyucu, sifreHashDahil: true);
     }
 
+    // Profil ekranı için kullanıcı bilgilerini (şifre hash'i olmadan) sp_KullaniciProfilGetir'den çeker
     public async Task<Kullanici?> ProfilGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -79,6 +82,7 @@ public sealed class KullaniciDeposu
         return OkuyucudanKullaniciOlustur(okuyucu, sifreHashDahil: false);
     }
 
+    // Profil fotoğrafı / profil bilgilerini sp_KullaniciProfilGuncelle prosedürüyle günceller
     public async Task ProfilGuncelleAsync(ProfilGuncellemeIstegi istek, CancellationToken iptal = default)
     {
         await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -100,6 +104,7 @@ public sealed class KullaniciDeposu
         }, iptal);
     }
 
+    // Kullanıcı kaydını silmek yerine sp_KullaniciPasifYap ile AktifMi = 0 yapar (yumuşak silme)
     public async Task PasifeAlAsync(int kullaniciId, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);

@@ -7,6 +7,8 @@ internal static class Program
 {
     private static string HataDosyasi => HataGunlugu.DosyaYolu;
 
+    // [STAThread] Attribute (Nitelik): Windows Forms pencerelerinin, dosya seçme (OpenFileDialog)
+    // ve pano bileşenlerinin tek iş parçacığında güvenli çalışması için Main üstünde zorunludur.
     [STAThread]
     private static void Main()
     {
@@ -18,9 +20,12 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
+        // 1. appsettings.json dosyasından SQL Server bağlantı cümlesini oku
         var ayarlar = YapilandirmaServisi.AyarlariYukle();
+        // 2. Tek merkezden tüm SQL bağlantılarını yönetecek bağlantı nesnesini oluştur
         var veritabani = new VeritabaniBaglantisi(ayarlar.Veritabani.BaglantiCumlesi);
 
+        // 3. Veritabanındaki Stored Procedure'leri çağıracak Depo (DataAccess) sınıflarını kur
         var kullaniciDeposu = new KullaniciDeposu(veritabani);
         var kategoriDeposu = new KategoriDeposu(veritabani);
         var ilanDeposu = new IlanDeposu(veritabani);
@@ -28,6 +33,7 @@ internal static class Program
         var sosyalDeposu = new SiparisVeMesajDeposu(veritabani);
         var raporDeposu = new RaporVeYonetimDeposu(veritabani);
 
+        // 4. İş kurallarını (doğrulama, şifre hashleme, yetki) kontrol eden Servis katmanını kur
         var servisler = new MakuPazarServisleri
         {
             Kullanici = new KullaniciServisi(kullaniciDeposu),
@@ -38,8 +44,10 @@ internal static class Program
             Rapor = new RaporVeYonetimServisi(raporDeposu, kategoriDeposu)
         };
 
+        // Giriş yapan aktif öğrencinin/yöneticinin bilgilerini bellekte tutar
         var oturum = new OturumBaglami();
 
+        // 5. Önce Giriş penceresini aç; giriş başarılıysa Ana Pencereye geç (çıkış yapılırsa başa dön)
         while (true)
         {
             using var girisFormu = new GirisForm(

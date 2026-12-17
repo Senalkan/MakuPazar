@@ -16,6 +16,7 @@ public sealed class RaporVeYonetimDeposu
         _veritabani = veritabani;
     }
 
+    // GROUP BY, HAVING ve JOIN kullanan sp_EnCokSatanOgrenciler prosedürüyle satıcı sıralamasını çeker
     public async Task<IReadOnlyList<SaticiSiralamasiOgesi>> EnCokSatanOgrencileriGetirAsync(CancellationToken iptal = default)
     {
         var liste = new List<SaticiSiralamasiOgesi>();
@@ -42,6 +43,7 @@ public sealed class RaporVeYonetimDeposu
         return liste;
     }
 
+    // Satıcının toplam tamamlanan satış sayısını ve ortalama yıldız puanını sp_SaticiProfilOzetiGetir ile okur
     public async Task<SaticiProfilOzeti?> SaticiProfilOzetiGetirAsync(int kullaniciId, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -67,6 +69,7 @@ public sealed class RaporVeYonetimDeposu
         };
     }
 
+    // Kategori bazında toplam ilan, ortalama, en düşük ve en yüksek fiyatları sp_KategoriBazliIstatistikler'den çeker
     public async Task<IReadOnlyList<KategoriIstatistigi>> KategoriBazliIstatistikleriGetirAsync(bool sadeceIlaniOlanlar = false, CancellationToken iptal = default)
     {
         var liste = new List<KategoriIstatistigi>();
@@ -92,6 +95,7 @@ public sealed class RaporVeYonetimDeposu
         return liste;
     }
 
+    // Yönetici panelinin üst kartlarındaki genel sistem özet sayılarını sp_YoneticiGenelIstatistikler'den okur
     public async Task<YoneticiGenelIstatistigi> GenelIstatistikleriGetirAsync(CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -114,6 +118,7 @@ public sealed class RaporVeYonetimDeposu
         };
     }
 
+    // Yönetici ilan moderasyonu tablosu için tüm ilanları sp_YoneticiIlanListesi ile getirir
     public async Task<IReadOnlyList<YoneticiIlanOzeti>> TumIlanlariGetirAsync(CancellationToken iptal = default)
     {
         var liste = new List<YoneticiIlanOzeti>();

@@ -24,6 +24,8 @@ public sealed class YuvarlakKartPanel : CiftTamponluPanel
 {
     private bool _uzerinde;
 
+    // [DesignerSerializationVisibility(...)] Attribute (Nitelik):
+    // Visual Studio Form Tasarımcısının bu özel get/set özelliğine otomatik kod üretmesini engeller.
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int KoseYaricapi { get; set; } = 14;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

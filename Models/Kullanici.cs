@@ -16,9 +16,12 @@ public static class KullaniciRolleri
 /// </summary>
 public sealed class Kullanici
 {
+    // { get; set; } Property (Özellik): Değeri hem okunabilir (get) hem değiştirilebilir (set)
     public int KullaniciId { get; set; }
+    // string? (Nullable): Sonundaki '?' bu sütunun SQL'de NULL (boş) olabileceğini belirtir
     public string? OgrenciNo { get; set; }
     public string? DisSistemId { get; set; }
+    // = string.Empty: Başlangıçta null kalmaması için boş metin atanır
     public string AdSoyad { get; set; } = string.Empty;
     public string Eposta { get; set; } = string.Empty;
     public string SifreHash { get; set; } = string.Empty;
@@ -65,6 +68,8 @@ public sealed class ProfilGuncellemeIstegi
 /// </summary>
 public class IslemSonucu
 {
+    // { get; init; }: Değer yalnızca nesne ilk oluşturulurken (new IslemSonucu { ... }) verilebilir;
+    // nesne oluştuktan sonra dışarıdan değiştirilemez (güvenli sonuç zarfı sağlar).
     public bool Basarili { get; init; }
     public string Mesaj { get; init; } = string.Empty;
 
@@ -78,6 +83,7 @@ public class IslemSonucu
 /// <summary>
 /// Başarı durumunda ek veri döndüren servis işlemleri için jenerik sonuç zarfı.
 /// </summary>
+// <T> Jenerik (Generic) sınıf ve ': IslemSonucu' kalıtımı (Basarili ve Mesaj alanlarını miras alır)
 public sealed class IslemSonucu<T> : IslemSonucu
 {
     public T? Veri { get; init; }

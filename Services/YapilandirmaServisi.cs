@@ -34,6 +34,7 @@ public static class YapilandirmaServisi
             mevcut = mevcut.Parent;
         }
 
+        // Bulunan ilk appsettings.json dosyasını okuyup C# UygulamaAyarlari nesnesine (BaglantiCumlesi dahil) çevirir
         UygulamaAyarlari? ayarlar = null;
         foreach (var yol in adayYollar.Distinct(StringComparer.OrdinalIgnoreCase))
         {

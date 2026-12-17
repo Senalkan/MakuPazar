@@ -18,6 +18,7 @@ public sealed class IlanDeposu
         _veritabani = veritabani;
     }
 
+    // Yeni ilanı Transaction içinde sp_IlanOlustur prosedürüyle kaydeder ve oluşan IlanId'yi döndürür
     public async Task<int> OlusturAsync(IlanOlusturIstegi istek, CancellationToken iptal = default)
     {
         return await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -25,6 +26,7 @@ public sealed class IlanDeposu
             await using var komut = VeritabaniBaglantisi.ProsedurKomutuOlustur(
                 baglanti, "dbo.sp_IlanOlustur", islem);
 
+            // SQL Injection'ı önlemek için tüm alanlar tipli SqlParameter olarak gönderilir (boşsa DBNull.Value)
             komut.Parameters.Add("@KullaniciId", SqlDbType.Int).Value = istek.KullaniciId;
             komut.Parameters.Add("@KategoriId", SqlDbType.Int).Value = istek.KategoriId;
             komut.Parameters.Add("@IlanTuru", SqlDbType.NVarChar, 20).Value = istek.IlanTuru;
@@ -35,6 +37,7 @@ public sealed class IlanDeposu
             komut.Parameters.Add("@UrunDurumu", SqlDbType.NVarChar, 20).Value = (object?)istek.UrunDurumu ?? DBNull.Value;
             komut.Parameters.Add("@FotoYolu", SqlDbType.NVarChar, 500).Value = (object?)istek.FotoYolu ?? DBNull.Value;
 
+            // SQL tarafında üretilen yeni IlanId değerini geri almak için Output (çıktı) parametresi
             var cikti = new SqlParameter("@YeniIlanId", SqlDbType.Int) { Direction = ParameterDirection.Output };
             komut.Parameters.Add(cikti);
 
@@ -43,6 +46,7 @@ public sealed class IlanDeposu
         }, iptal);
     }
 
+    // Mevcut ilanın bilgilerini sp_IlanGuncelle prosedürüyle günceller
     public async Task GuncelleAsync(IlanGuncelleIstegi istek, CancellationToken iptal = default)
     {
         await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -66,6 +70,7 @@ public sealed class IlanDeposu
         }, iptal);
     }
 
+    // İlanı veritabanından fiziksel silmek yerine sp_IlanSil ile pasif/kaldırıldı durumuna çeker
     public async Task SilAsync(int ilanId, int islemYapanId, bool yoneticiMi, CancellationToken iptal = default)
     {
         await _veritabani.TransactionIleCalistirAsync(async (baglanti, islem) =>
@@ -82,6 +87,7 @@ public sealed class IlanDeposu
         }, iptal);
     }
 
+    // Ana sayfadaki arama, kategori, fiyat ve sıralama filtrelerini sp_IlanlariFiltrele'ye gönderip ilan listesini okur
     public async Task<IReadOnlyList<Ilan>> FiltreleAsync(IlanFiltreIstegi filtre, CancellationToken iptal = default)
     {
         var sonuc = new List<Ilan>();
@@ -98,6 +104,7 @@ public sealed class IlanDeposu
         komut.Parameters.Add("@Siralama", SqlDbType.NVarChar, 30).Value = filtre.Siralama;
         komut.Parameters.Add("@AktifKullaniciId", SqlDbType.Int).Value = (object?)filtre.AktifKullaniciId ?? DBNull.Value;
 
+        // SQL'den dönen satırları SqlDataReader ile tek tek okuyup C# Ilan nesnelerine çevirir
         await using var r = await komut.ExecuteReaderAsync(iptal);
         while (await r.ReadAsync(iptal))
         {
@@ -106,6 +113,7 @@ public sealed class IlanDeposu
         return sonuc;
     }
 
+    // İlan detayını (1. SELECT) ve ilana ait fotoğrafları (2. SELECT - NextResultAsync) tek bağlantıda çeker
     public async Task<Ilan?> DetayGetirAsync(int ilanId, bool goruntulenmeArtir = true, int? aktifKullaniciId = null, CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -121,6 +129,7 @@ public sealed class IlanDeposu
 
         var ilan = OkuyucudanIlanOlustur(r);
 
+        // sp_IlanDetayGetir içinde 2 ayrı SELECT vardır: NextResultAsync() okuyucuyu 2. sonuca (fotoğraflara) geçirir
         if (await r.NextResultAsync(iptal))
         {
             while (await r.ReadAsync(iptal))
@@ -157,6 +166,7 @@ public sealed class IlanDeposu
         return sonuc;
     }
 
+    // VTYS özel sorgusu: Alt sorgu (Subquery + MAX) kullanan sp_EnPahaliUrunGetir prosedürünü çağırır
     public async Task<(int IlanId, string Baslik, decimal Fiyat, string KategoriAdi, string SaticiAd)?> EnPahaliUrunGetirAsync(CancellationToken iptal = default)
     {
         await using var baglanti = await _veritabani.AcikBaglantiAlAsync(iptal);
@@ -175,13 +185,16 @@ public sealed class IlanDeposu
         );
     }
 
+    // SqlDataReader'dan gelen bir tablo satırını güvenli şekilde (NULL kontrolü yaparak) Ilan nesnesine dönüştürür
     internal static Ilan OkuyucudanIlanOlustur(SqlDataReader r)
     {
         return new Ilan
         {
+            // GetOrdinal("..."): Sütunun tablodaki sıra numarasını adına göre bulur
             IlanId = r.GetInt32(r.GetOrdinal("IlanId")),
             KullaniciId = r.GetInt32(r.GetOrdinal("KullaniciId")),
             SaticiAdSoyad = r.GetString(r.GetOrdinal("SaticiAdSoyad")),
+            // IsDBNull(...): Sütun SQL'de NULL ise hata vermemesi için önce kontrol edilir (? null : r.GetString(...))
             SaticiOgrenciNo = r.IsDBNull(r.GetOrdinal("SaticiOgrenciNo")) ? null : r.GetString(r.GetOrdinal("SaticiOgrenciNo")),
             SaticiBolum = r.GetString(r.GetOrdinal("SaticiBolum")),
             KategoriId = r.GetInt32(r.GetOrdinal("KategoriId")),
