@@ -5,7 +5,7 @@ using MakuPazar.WinForms.UI;
 namespace MakuPazar.WinForms.Controls;
 
 /// <summary>
-/// Tamamlanan siparislere gore En Cok Satis Yapan Ogrenciler siralamasi.
+/// Tamamlanan siparislere gore En Cok Satis Yapan Ogrenciler siralamasi ve ilk 3 podyum vitrini.
 /// </summary>
 public sealed class SaticiSiralamasiKontrolu : UserControl
 {
@@ -13,6 +13,7 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
     private readonly IlanServisi _ilanServisi;
     private readonly SiparisVeMesajServisi _sosyalServis;
 
+    private readonly TableLayoutPanel _podyumIzgara = new();
     private readonly DataGridView _dgv = new();
     private readonly ModernButon _btnProfilAc = new();
     private readonly NeonBosDurum _bosDurum = new()
@@ -39,12 +40,22 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
 
         var lblBaslik = new Label
         {
-            Text = "Tamamlanan satışlara göre en başarılı kampüs satıcıları (Profil için öğrenciye çift tıklayın)",
+            Text = "🏆 Tamamlanan satışlara göre en başarılı kampüs satıcıları (Profil için öğrenciye çift tıklayın)",
             Dock = DockStyle.Top,
-            Height = 30,
+            Height = 28,
             ForeColor = TemaRenkleri.MetinSoluk,
             Font = TemaRenkleri.GovdeFont(9.5f)
         };
+
+        _podyumIzgara.Dock = DockStyle.Top;
+        _podyumIzgara.Height = 114;
+        _podyumIzgara.ColumnCount = 3;
+        _podyumIzgara.RowCount = 1;
+        _podyumIzgara.BackColor = Color.Transparent;
+        _podyumIzgara.Padding = new Padding(0, 4, 0, 10);
+        _podyumIzgara.Visible = false;
+        for (int i = 0; i < 3; i++)
+            _podyumIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
 
         TabloStili.Uygula(_dgv);
         _dgv.Dock = DockStyle.Fill;
@@ -65,6 +76,7 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
 
         Controls.Add(listeAlani);
         Controls.Add(altBar);
+        Controls.Add(_podyumIzgara);
         Controls.Add(lblBaslik);
     }
 
@@ -72,15 +84,117 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
     {
         _liste = await _raporServisi.EnCokSatanOgrencileriGetirAsync();
         _bosDurum.Visible = _liste.Count == 0;
+        PodyumuOlustur();
+
         _dgv.DataSource = _liste.Select((s, i) => new
         {
-            Sıra = i + 1,
+            Sıra = MadalyaMetni(i + 1),
             Öğrenci = s.AdSoyad,
             Bölüm = s.Bolum,
-            Satış = s.ToplamSatisSayisi,
+            Satış = $"{s.ToplamSatisSayisi} satış",
             Hacim = $"{s.ToplamSatisCirosu:N2} ₺",
-            Puan = s.DegerlendirmeSayisi > 0 ? $"{s.OrtalamaPuan:0.0} / 5 ({s.DegerlendirmeSayisi})" : "Henüz yok"
+            Puan = s.DegerlendirmeSayisi > 0
+                ? $"{YildizMetni(s.OrtalamaPuan)}  {s.OrtalamaPuan:0.0} / 5 ({s.DegerlendirmeSayisi})"
+                : "Henüz yok"
         }).ToList();
+    }
+
+    private void PodyumuOlustur()
+    {
+        _podyumIzgara.SuspendLayout();
+        _podyumIzgara.Controls.Clear();
+
+        if (_liste.Count == 0)
+        {
+            _podyumIzgara.Visible = false;
+            _podyumIzgara.ResumeLayout();
+            return;
+        }
+
+        _podyumIzgara.Visible = true;
+        string[] madalyalar = { "🥇 1. Şampiyon", "🥈 2. Başarılı Satıcı", "🥉 3. Başarılı Satıcı" };
+
+        int adet = Math.Min(3, _liste.Count);
+        for (int i = 0; i < adet; i++)
+        {
+            var satici = _liste[i];
+            var kart = new YuvarlakKartPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(i == 0 ? 0 : 6, 0, i == 2 ? 0 : 6, 0),
+                Padding = new Padding(14, 10, 14, 10),
+                KartRengi = TemaRenkleri.KartArkaPlan,
+                KenarlikRengi = TemaRenkleri.Kenarlik,
+                HoverAktif = true,
+                Cursor = Cursors.Hand
+            };
+
+            var lblRozet = new Label
+            {
+                Text = madalyalar[i],
+                Font = TemaRenkleri.AltBaslikFont(8.5f),
+                ForeColor = i == 0 ? TemaRenkleri.Uyari : TemaRenkleri.Mor,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 10),
+                AutoSize = true,
+                Cursor = Cursors.Hand
+            };
+
+            var lblAd = new Label
+            {
+                Text = satici.AdSoyad,
+                Font = TemaRenkleri.BaslikFont(11.5f),
+                ForeColor = TemaRenkleri.MetinKoyu,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 34),
+                Size = new Size(260, 24),
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                Cursor = Cursors.Hand
+            };
+
+            string puanBilgi = satici.DegerlendirmeSayisi > 0 ? $"★ {satici.OrtalamaPuan:0.0}" : "Yeni";
+            var lblDetay = new Label
+            {
+                Text = $"{satici.ToplamSatisSayisi} satış  •  {satici.ToplamSatisCirosu:N0} ₺  •  {puanBilgi}",
+                Font = TemaRenkleri.KucukFont(8.75f),
+                ForeColor = TemaRenkleri.Basari,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 64),
+                AutoSize = true,
+                Cursor = Cursors.Hand
+            };
+
+            int hedefId = satici.KullaniciId;
+            EventHandler ac = (_, _) =>
+            {
+                using var frm = new SaticiProfilForm(hedefId, _raporServisi, _ilanServisi, _sosyalServis);
+                frm.ShowDialog(this);
+            };
+            kart.Click += ac;
+            lblRozet.Click += ac;
+            lblAd.Click += ac;
+            lblDetay.Click += ac;
+
+            kart.Controls.AddRange(new Control[] { lblRozet, lblAd, lblDetay });
+            _podyumIzgara.Controls.Add(kart, i, 0);
+        }
+
+        _podyumIzgara.ResumeLayout();
+    }
+
+    private static string MadalyaMetni(int sira) => sira switch
+    {
+        1 => "🥇 1",
+        2 => "🥈 2",
+        3 => "🥉 3",
+        _ => sira.ToString()
+    };
+
+    private static string YildizMetni(decimal ortalama)
+    {
+        int dolu = (int)Math.Clamp(Math.Round(ortalama), 0, 5);
+        return new string('★', dolu) + new string('☆', 5 - dolu);
     }
 
     private void ProfilAc()

@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using MakuPazar.Core.Models;
 using MakuPazar.Core.Services;
 using MakuPazar.WinForms.UI;
@@ -82,14 +83,63 @@ public sealed class IlanDetayForm : Form
         _picFoto.Size = new Size(340, 320);
         _picFoto.SizeMode = PictureBoxSizeMode.Zoom;
         _picFoto.BackColor = TemaRenkleri.GirdiArkaPlan;
-        _picFoto.BorderStyle = BorderStyle.FixedSingle;
+        _picFoto.BorderStyle = BorderStyle.None;
+        using (var fotoYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, 340, 320), 14))
+        {
+            _picFoto.Region = new Region(fotoYol);
+        }
+        _picFoto.Paint += (_, e) =>
+        {
+            if (_picFoto.Image is not null) return;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var r = new Rectangle(0, 0, _picFoto.Width, _picFoto.Height);
+            bool satis = _ilan?.IlanTuru != IlanTurleri.Ihtiyac;
+            using (var gecis = new LinearGradientBrush(
+                r,
+                Color.FromArgb(36, TemaRenkleri.Mor),
+                Color.FromArgb(40, TemaRenkleri.VurguIkincil),
+                LinearGradientMode.ForwardDiagonal))
+            {
+                e.Graphics.FillRectangle(gecis, r);
+            }
+
+            var daire = new Rectangle((r.Width - 72) / 2, r.Height / 2 - 54, 72, 72);
+            using (var dolgu = new SolidBrush(Color.FromArgb(44, satis ? TemaRenkleri.Mor : TemaRenkleri.Basari)))
+                e.Graphics.FillEllipse(dolgu, daire);
+            using (var halka = new Pen(Color.FromArgb(150, satis ? TemaRenkleri.Mor : TemaRenkleri.Basari), 1.6f))
+                e.Graphics.DrawEllipse(halka, daire);
+
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using var ikonFont = TemaRenkleri.BaslikFont(22f);
+            using var ikonFirca = new SolidBrush(TemaRenkleri.MetinKoyu);
+            e.Graphics.DrawString(satis ? "🛍" : "🔎", ikonFont, ikonFirca, daire, sf);
+
+            using var yaziFirca = new SolidBrush(TemaRenkleri.MetinSoluk);
+            e.Graphics.DrawString(
+                satis ? "FOTOĞRAF EKLENMEMİŞ" : "İHTİYAÇ İLANI",
+                TemaRenkleri.AltBaslikFont(9.5f),
+                yaziFirca,
+                new RectangleF(0, daire.Bottom + 12, r.Width, 26),
+                sf);
+        };
 
         _lblTurRozet.Font = TemaRenkleri.AltBaslikFont(8.5f);
         _lblTurRozet.ForeColor = Color.White;
         _lblTurRozet.BackColor = TemaRenkleri.Mor;
-        _lblTurRozet.Padding = new Padding(10, 4, 10, 4);
+        _lblTurRozet.Padding = new Padding(12, 5, 12, 5);
         _lblTurRozet.Location = new Point(386, 24);
         _lblTurRozet.AutoSize = true;
+        _lblTurRozet.Resize += (_, _) =>
+        {
+            if (_lblTurRozet.Width > 4 && _lblTurRozet.Height > 4)
+            {
+                using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(
+                    new Rectangle(0, 0, _lblTurRozet.Width, _lblTurRozet.Height), _lblTurRozet.Height / 2);
+                var eski = _lblTurRozet.Region;
+                _lblTurRozet.Region = new Region(yol);
+                eski?.Dispose();
+            }
+        };
 
         _lblBaslik.Font = TemaRenkleri.BaslikFont(16f);
         _lblBaslik.ForeColor = TemaRenkleri.MetinKoyu;

@@ -79,7 +79,14 @@ public sealed class FavoriBildirimKontrolu : UserControl
                 await YenileAsync();
             }
         };
-        var favoriAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.ArkaPlan };
+        var favoriAlani = new YuvarlakKartPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(12, 10, 12, 12),
+            KartRengi = TemaRenkleri.KartArkaPlan,
+            KenarlikRengi = TemaRenkleri.Kenarlik
+        };
+        _favoriBos.BackColor = TemaRenkleri.KartArkaPlan;
         favoriAlani.Controls.Add(_dgvFavoriler);
         favoriAlani.Controls.Add(_favoriBos);
         _favoriBos.BringToFront();
@@ -90,7 +97,14 @@ public sealed class FavoriBildirimKontrolu : UserControl
         TabloStili.Uygula(_dgvBildirimler);
         _dgvBildirimler.Dock = DockStyle.Fill;
 
-        var bildirimAlani = new Panel { Dock = DockStyle.Fill, BackColor = TemaRenkleri.ArkaPlan };
+        var bildirimAlani = new YuvarlakKartPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(12, 10, 12, 12),
+            KartRengi = TemaRenkleri.KartArkaPlan,
+            KenarlikRengi = TemaRenkleri.Kenarlik
+        };
+        _bildirimBos.BackColor = TemaRenkleri.KartArkaPlan;
         bildirimAlani.Controls.Add(_dgvBildirimler);
         bildirimAlani.Controls.Add(_bildirimBos);
         _bildirimBos.BringToFront();

@@ -189,8 +189,10 @@ public sealed class ModernButon : Button
         if (Width > 8 && Height > 8)
         {
             pevent.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var ustIsilti = new Pen(Color.FromArgb(42, 255, 255, 255), 1f);
+            using var ustIsilti = new Pen(Color.FromArgb(52, 255, 255, 255), 1.2f);
             pevent.Graphics.DrawLine(ustIsilti, KoseYaricapi, 1, Width - KoseYaricapi, 1);
+            using var altDerinlik = new Pen(Color.FromArgb(40, 0, 0, 0), 1.5f);
+            pevent.Graphics.DrawLine(altDerinlik, KoseYaricapi, Height - 2, Width - KoseYaricapi, Height - 2);
         }
     }
 

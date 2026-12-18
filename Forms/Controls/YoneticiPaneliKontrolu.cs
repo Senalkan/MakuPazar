@@ -65,10 +65,10 @@ public sealed class YoneticiPaneliKontrolu : UserControl
             istatistikGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
         }
 
-        istatistikGrid.Controls.Add(IstatistikKarti("Toplam Kullanıcı", _lblKullaniciSayisi, NeonCizim.Camgobegi), 0, 0);
-        istatistikGrid.Controls.Add(IstatistikKarti("Aktif İlan", _lblAktifIlanSayisi, NeonCizim.Mor), 1, 0);
-        istatistikGrid.Controls.Add(IstatistikKarti("Tamamlanan Sipariş", _lblSiparisSayisi, TemaRenkleri.Basari), 2, 0);
-        istatistikGrid.Controls.Add(IstatistikKarti("İşlem Hacmi", _lblIslemHacmi, NeonCizim.Pembe), 3, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("Toplam Kullanıcı", _lblKullaniciSayisi, NeonCizim.Camgobegi, "👥"), 0, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("Aktif İlan", _lblAktifIlanSayisi, NeonCizim.Mor, "📦"), 1, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("Tamamlanan Sipariş", _lblSiparisSayisi, TemaRenkleri.Basari, "✅"), 2, 0);
+        istatistikGrid.Controls.Add(IstatistikKarti("İşlem Hacmi", _lblIslemHacmi, NeonCizim.Pembe, "💰"), 3, 0);
 
         _lblOzet.Font = TemaRenkleri.GovdeFont(9f);
         _lblOzet.ForeColor = TemaRenkleri.MetinSoluk;
@@ -146,7 +146,7 @@ public sealed class YoneticiPaneliKontrolu : UserControl
         Controls.Add(ozetAlani);
     }
 
-    private static YuvarlakKartPanel IstatistikKarti(string baslik, Label deger, Color vurgu)
+    private static YuvarlakKartPanel IstatistikKarti(string baslik, Label deger, Color vurgu, string ikon)
     {
         var kart = new YuvarlakKartPanel
         {
@@ -154,7 +154,23 @@ public sealed class YoneticiPaneliKontrolu : UserControl
             Margin = new Padding(0, 0, 10, 0),
             Padding = new Padding(16),
             KartRengi = TemaRenkleri.KartArkaPlan,
-            KenarlikRengi = TemaRenkleri.Kenarlik
+            KenarlikRengi = TemaRenkleri.Kenarlik,
+            HoverKenarlikRengi = vurgu,
+            HoverAktif = true
+        };
+        kart.Paint += (_, e) =>
+        {
+            if (kart.Width < 90 || kart.Height < 50) return;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var rozet = new Rectangle(kart.Width - 52, 16, 34, 34);
+            using var dolgu = new SolidBrush(Color.FromArgb(34, vurgu));
+            using var halka = new Pen(Color.FromArgb(110, vurgu), 1.2f);
+            e.Graphics.FillEllipse(dolgu, rozet);
+            e.Graphics.DrawEllipse(halka, rozet);
+            using var fnt = TemaRenkleri.AltBaslikFont(11f);
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using var yazi = new SolidBrush(vurgu);
+            e.Graphics.DrawString(ikon, fnt, yazi, rozet, sf);
         };
 
         deger.Text = "0";
