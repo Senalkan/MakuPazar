@@ -147,6 +147,7 @@ public sealed class SiparisVeMesajDeposu
                 KarsiTarafId = r.GetInt32(r.GetOrdinal("KarsiTarafId")),
                 KarsiTarafAdSoyad = r.GetString(r.GetOrdinal("KarsiTarafAdSoyad")),
                 KarsiTarafBolum = r.GetString(r.GetOrdinal("KarsiTarafBolum")),
+                KarsiTarafFotoYolu = IstegeBagliMetinOku(r, "KarsiTarafFotoYolu"),
                 SonMesajTarihi = r.GetDateTime(r.GetOrdinal("SonMesajTarihi")),
                 OkunmamisSayisi = r.GetInt32(r.GetOrdinal("OkunmamisSayisi")),
                 SonMesajIcerik = r.IsDBNull(r.GetOrdinal("SonMesajIcerik")) ? string.Empty : r.GetString(r.GetOrdinal("SonMesajIcerik"))
@@ -172,6 +173,7 @@ public sealed class SiparisVeMesajDeposu
                 MesajId = r.GetInt32(r.GetOrdinal("MesajId")),
                 GonderenId = r.GetInt32(r.GetOrdinal("GonderenId")),
                 GonderenAdSoyad = r.GetString(r.GetOrdinal("GonderenAdSoyad")),
+                GonderenFotoYolu = IstegeBagliMetinOku(r, "GonderenFotoYolu"),
                 AliciId = r.GetInt32(r.GetOrdinal("AliciId")),
                 AliciAdSoyad = r.GetString(r.GetOrdinal("AliciAdSoyad")),
                 IlanId = r.IsDBNull(r.GetOrdinal("IlanId")) ? null : r.GetInt32(r.GetOrdinal("IlanId")),
@@ -242,8 +244,11 @@ public sealed class SiparisVeMesajDeposu
             {
                 DegerlendirmeId = r.GetInt32(r.GetOrdinal("DegerlendirmeId")),
                 SiparisId = r.GetInt32(r.GetOrdinal("SiparisId")),
+                IlanId = IstegeBagliIntOku(r, "IlanId"),
+                IlanBaslik = IstegeBagliMetinOku(r, "IlanBaslik") ?? string.Empty,
                 DegerlendirenId = r.GetInt32(r.GetOrdinal("DegerlendirenId")),
                 DegerlendirenAdSoyad = r.GetString(r.GetOrdinal("DegerlendirenAdSoyad")),
+                DegerlendirenFotoYolu = IstegeBagliMetinOku(r, "DegerlendirenFotoYolu"),
                 Puan = r.GetByte(r.GetOrdinal("Puan")),
                 Yorum = r.IsDBNull(r.GetOrdinal("Yorum")) ? null : r.GetString(r.GetOrdinal("Yorum")),
                 OlusturmaTarihi = r.GetDateTime(r.GetOrdinal("OlusturmaTarihi"))
@@ -285,5 +290,27 @@ public sealed class SiparisVeMesajDeposu
         komut.Parameters.Add("@KullaniciId", SqlDbType.Int).Value = kullaniciId;
         komut.Parameters.Add("@BildirimId", SqlDbType.Int).Value = (object?)bildirimId ?? DBNull.Value;
         await komut.ExecuteNonQueryAsync(iptal);
+    }
+
+    private static int SutunSirasi(SqlDataReader r, string sutunAdi)
+    {
+        for (int i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), sutunAdi, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
+    private static string? IstegeBagliMetinOku(SqlDataReader r, string sutunAdi)
+    {
+        int idx = SutunSirasi(r, sutunAdi);
+        return idx < 0 || r.IsDBNull(idx) ? null : r.GetString(idx);
+    }
+
+    private static int IstegeBagliIntOku(SqlDataReader r, string sutunAdi)
+    {
+        int idx = SutunSirasi(r, sutunAdi);
+        return idx < 0 || r.IsDBNull(idx) ? 0 : r.GetInt32(idx);
     }
 }

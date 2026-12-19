@@ -23,7 +23,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_IlanOlustur
     @MaksimumButce  DECIMAL(12, 2) = NULL,
     @UrunDurumu     NVARCHAR(20) = NULL,
     @FotoYolu       NVARCHAR(500) = NULL,
-    @YeniIlanId     INT OUTPUT
+    @YeniIlanId     INT OUTPUT,
+    @EkFotoYollari  NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -72,6 +73,14 @@ BEGIN
         INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
         VALUES (@YeniIlanId, LTRIM(RTRIM(@FotoYolu)), 1);
     END
+
+    IF @EkFotoYollari IS NOT NULL AND LTRIM(RTRIM(@EkFotoYollari)) <> N''
+    BEGIN
+        INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
+        SELECT @YeniIlanId, LTRIM(RTRIM(value)), 0
+        FROM STRING_SPLIT(@EkFotoYollari, N'|')
+        WHERE LTRIM(RTRIM(value)) <> N'';
+    END
 END
 GO
 
@@ -85,8 +94,10 @@ CREATE OR ALTER PROCEDURE dbo.sp_IlanGuncelle
     @Fiyat          DECIMAL(12, 2) = NULL,
     @MaksimumButce  DECIMAL(12, 2) = NULL,
     @UrunDurumu     NVARCHAR(20) = NULL,
-    @IlanDurumu     NVARCHAR(20),
-    @FotoYolu       NVARCHAR(500) = NULL
+    @IlanDurumu            NVARCHAR(20),
+    @FotoYolu              NVARCHAR(500) = NULL,
+    @EkFotoYollari         NVARCHAR(MAX) = NULL,
+    @FotograflariDegistir  BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -137,7 +148,25 @@ BEGIN
         GuncellemeTarihi = SYSDATETIME()
     WHERE IlanId = @IlanId;
 
-    IF @FotoYolu IS NOT NULL AND LTRIM(RTRIM(@FotoYolu)) <> N''
+    IF @FotograflariDegistir = 1
+    BEGIN
+        DELETE FROM dbo.IlanFotograflari WHERE IlanId = @IlanId;
+
+        IF @FotoYolu IS NOT NULL AND LTRIM(RTRIM(@FotoYolu)) <> N''
+        BEGIN
+            INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
+            VALUES (@IlanId, LTRIM(RTRIM(@FotoYolu)), 1);
+        END
+
+        IF @EkFotoYollari IS NOT NULL AND LTRIM(RTRIM(@EkFotoYollari)) <> N''
+        BEGIN
+            INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
+            SELECT @IlanId, LTRIM(RTRIM(value)), 0
+            FROM STRING_SPLIT(@EkFotoYollari, N'|')
+            WHERE LTRIM(RTRIM(value)) <> N'';
+        END
+    END
+    ELSE IF @FotoYolu IS NOT NULL AND LTRIM(RTRIM(@FotoYolu)) <> N''
     BEGIN
         UPDATE dbo.IlanFotograflari SET KapakMi = 0 WHERE IlanId = @IlanId;
         INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
@@ -213,6 +242,7 @@ BEGIN
         u.AdSoyad       AS SaticiAdSoyad,
         u.OgrenciNo     AS SaticiOgrenciNo,
         u.Bolum         AS SaticiBolum,
+        u.ProfilFotoYolu AS SaticiProfilFotoYolu,
         i.KategoriId,
         k.KategoriAdi,
         i.IlanTuru,
@@ -226,6 +256,7 @@ BEGIN
         i.OlusturmaTarihi,
         i.GuncellemeTarihi,
         f.DosyaYolu     AS KapakFotoYolu,
+        (SELECT COUNT(*) FROM dbo.IlanFotograflari WHERE IlanId = i.IlanId) AS FotoSayisi,
         CAST(CASE WHEN fav.FavoriId IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS FavorideMi
     FROM dbo.Ilanlar i
     INNER JOIN dbo.Kullanicilar u ON u.KullaniciId = i.KullaniciId
@@ -286,6 +317,7 @@ BEGIN
         u.AdSoyad       AS SaticiAdSoyad,
         u.OgrenciNo     AS SaticiOgrenciNo,
         u.Bolum         AS SaticiBolum,
+        u.ProfilFotoYolu AS SaticiProfilFotoYolu,
         i.KategoriId,
         k.KategoriAdi,
         i.IlanTuru,
@@ -336,6 +368,7 @@ BEGIN
         u.AdSoyad       AS SaticiAdSoyad,
         u.OgrenciNo     AS SaticiOgrenciNo,
         u.Bolum         AS SaticiBolum,
+        u.ProfilFotoYolu AS SaticiProfilFotoYolu,
         i.KategoriId,
         k.KategoriAdi,
         i.IlanTuru,

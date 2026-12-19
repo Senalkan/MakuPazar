@@ -26,7 +26,7 @@ public sealed class AnaSayfaKontrolu : UserControl
     private readonly TextBox _txtMaxFiyat = new();
     private readonly ModernButon _btnAra = new();
     private readonly ModernButon _btnYeniIlan = new();
-    private readonly FlowLayoutPanel _ilanAkisi = new();
+    private readonly CiftTamponluAkisPaneli _ilanAkisi = new();
     private readonly CiftTamponluPanel _heroBanner = new();
     private readonly FlowLayoutPanel _hizliFiltreBar = new();
     private readonly List<Button> _chipButonlari = new();
@@ -34,6 +34,7 @@ public sealed class AnaSayfaKontrolu : UserControl
     private readonly Label _lblSonucSayisi = new();
     private Button? _aktifChip;
     private bool _chipFiltreUygulaniyor;
+    private int _yuklemeSurumu;
     private int _heroSatisSayisi;
     private int _heroIhtiyacSayisi;
     private int _heroYeniSayisi;
@@ -323,20 +324,22 @@ public sealed class AnaSayfaKontrolu : UserControl
             }
 
             string adSoyad = _oturum.AktifKullanici?.AdSoyad ?? "Öğrenci";
+            using (var baslikFont = TemaRenkleri.BaslikFont(13.5f))
             using (var baslikFirca = new SolidBrush(Color.White))
             {
                 g.DrawString(
                     $"👋 Hoş geldin, {adSoyad}!",
-                    TemaRenkleri.BaslikFont(13.5f),
+                    baslikFont,
                     baslikFirca,
                     new PointF(20, 15));
             }
 
+            using (var altFont = TemaRenkleri.KucukFont(9f))
             using (var altFirca = new SolidBrush(Color.FromArgb(220, 241, 245, 249)))
             {
                 g.DrawString(
                     "MAKÜ Kampüs İkinci El & İhtiyaç Pazarı  •  Güvenli elden teslim alışveriş",
-                    TemaRenkleri.KucukFont(9f),
+                    altFont,
                     altFirca,
                     new PointF(22, 46));
             }
@@ -350,7 +353,7 @@ public sealed class AnaSayfaKontrolu : UserControl
                     $"✨ {_heroYeniSayisi} Yeni"
                 };
 
-                var hapFont = TemaRenkleri.AltBaslikFont(8.75f);
+                using var hapFont = TemaRenkleri.AltBaslikFont(8.75f);
                 using var sfMerkez = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 using var hapArka = new SolidBrush(Color.FromArgb(46, 255, 255, 255));
                 using var hapKenar = new Pen(Color.FromArgb(90, 255, 255, 255), 1f);
@@ -601,24 +604,36 @@ public sealed class AnaSayfaKontrolu : UserControl
         var seciliDeger = (_cmbKategori.SelectedItem as Secenek)?.Deger ?? "";
         var kategoriler = await _kategoriServisi.AktifKategorileriGetirAsync();
 
-        _cmbKategori.Items.Clear();
-        _cmbKategori.Items.Add(new Secenek("Tüm Kategoriler", ""));
-        foreach (var k in kategoriler)
-            _cmbKategori.Items.Add(new Secenek(k.KategoriAdi, k.KategoriId.ToString()));
-
-        _cmbKategori.SelectedIndex = 0;
-        for (int i = 0; i < _cmbKategori.Items.Count; i++)
+        _chipFiltreUygulaniyor = true;
+        try
         {
-            if (((Secenek)_cmbKategori.Items[i]!).Deger == seciliDeger)
+            _cmbKategori.BeginUpdate();
+            _cmbKategori.Items.Clear();
+            _cmbKategori.Items.Add(new Secenek("Tüm Kategoriler", ""));
+            foreach (var k in kategoriler)
+                _cmbKategori.Items.Add(new Secenek(k.KategoriAdi, k.KategoriId.ToString()));
+
+            _cmbKategori.SelectedIndex = 0;
+            for (int i = 0; i < _cmbKategori.Items.Count; i++)
             {
-                _cmbKategori.SelectedIndex = i;
-                break;
+                if (((Secenek)_cmbKategori.Items[i]!).Deger == seciliDeger)
+                {
+                    _cmbKategori.SelectedIndex = i;
+                    break;
+                }
             }
+            _cmbKategori.EndUpdate();
+        }
+        finally
+        {
+            _chipFiltreUygulaniyor = false;
         }
     }
 
     public async Task IlanlariYukleAsync()
     {
+        int surum = ++_yuklemeSurumu;
+
         int? katId = int.TryParse((_cmbKategori.SelectedItem as Secenek)?.Deger, out int k) ? k : null;
         string? tur = string.IsNullOrEmpty((_cmbTur.SelectedItem as Secenek)?.Deger) ? null : ((Secenek)_cmbTur.SelectedItem!).Deger;
         string? durum = string.IsNullOrEmpty((_cmbDurum.SelectedItem as Secenek)?.Deger) ? null : ((Secenek)_cmbDurum.SelectedItem!).Deger;
@@ -640,9 +655,19 @@ public sealed class AnaSayfaKontrolu : UserControl
         };
 
         var ilanlar = await _ilanServisi.FiltreleAsync(filtre);
+        if (surum != _yuklemeSurumu || IsDisposed)
+            return;
+
+        // Tüm kapak küçük resimlerini arka planda paralel olarak önbelleğe al (akıcı açılış)
+        await GorselYukleyici.OnIsitAsync(ilanlar.Select(x => x.KapakFotoYolu), 256, 150);
+        if (surum != _yuklemeSurumu || IsDisposed)
+            return;
 
         _ilanAkisi.SuspendLayout();
+        var eskiKartlar = _ilanAkisi.Controls.Cast<Control>().ToList();
         _ilanAkisi.Controls.Clear();
+        foreach (var eski in eskiKartlar)
+            eski.Dispose();
 
         if (ilanlar.Count == 0)
         {
@@ -667,255 +692,393 @@ public sealed class AnaSayfaKontrolu : UserControl
         _heroBanner.Invalidate();
         _lblSonucSayisi.Text = $"✦ {ilanlar.Count} aktif ilan listeleniyor   •   🛍 {satisSayisi} Satılık   •   🔎 {ihtiyacSayisi} İhtiyaç";
 
-        foreach (var ilan in ilanlar)
-            _ilanAkisi.Controls.Add(IlanKartiOlustur(ilan));
+        var yeniKartlar = new Control[ilanlar.Count];
+        for (int i = 0; i < ilanlar.Count; i++)
+            yeniKartlar[i] = IlanKartiOlustur(ilanlar[i]);
 
-        _ilanAkisi.ResumeLayout();
+        _ilanAkisi.Controls.AddRange(yeniKartlar);
+        _ilanAkisi.ResumeLayout(true);
+        _ilanAkisi.Invalidate(true);
     }
 
-    private YuvarlakKartPanel IlanKartiOlustur(Ilan ilan)
+    private IlanKartiKontrolu IlanKartiOlustur(Ilan ilan)
     {
-        bool satis = ilan.IlanTuru == IlanTurleri.Satis;
-
-        var kart = new YuvarlakKartPanel
-        {
-            Size = new Size(280, 320),
-            Margin = new Padding(0, 0, 14, 14),
-            KartRengi = TemaRenkleri.KartArkaPlan,
-            KenarlikRengi = TemaRenkleri.Kenarlik,
-            HoverAktif = true,
-            Cursor = Cursors.Hand,
-            Padding = new Padding(12)
-        };
-
-        var pic = new PictureBox
-        {
-            Location = new Point(12, 12),
-            Size = new Size(256, 150),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            BackColor = TemaRenkleri.GirdiArkaPlan,
-            Cursor = Cursors.Hand
-        };
-        var kapakFoto = GorselYukleyici.Yukle(ilan.KapakFotoYolu, out _);
-        if (kapakFoto is not null)
-        {
-            pic.Image = kapakFoto;
-            pic.Disposed += (_, _) => pic.Image?.Dispose();
-        }
-        else
-        {
-            pic.Paint += (_, e) =>
-            {
-                if (pic.Width < 10 || pic.Height < 10) return;
-                var g = e.Graphics;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                var r = new Rectangle(0, 0, pic.Width, pic.Height);
-
-                using (var gecis = new LinearGradientBrush(
-                    r,
-                    Color.FromArgb(38, TemaRenkleri.Mor),
-                    Color.FromArgb(46, TemaRenkleri.VurguIkincil),
-                    LinearGradientMode.ForwardDiagonal))
-                {
-                    g.FillRectangle(gecis, r);
-                }
-
-                // Dekoratif yarı saydam köşe çemberleri
-                using (var solUstDaire = new SolidBrush(Color.FromArgb(24, TemaRenkleri.Mor)))
-                    g.FillEllipse(solUstDaire, -28, -28, 92, 92);
-                using (var sagAltDaire = new SolidBrush(Color.FromArgb(28, TemaRenkleri.VurguIkincil)))
-                    g.FillEllipse(sagAltDaire, pic.Width - 68, pic.Height - 58, 96, 96);
-
-                Color vurguRengi = satis ? TemaRenkleri.Mor : TemaRenkleri.Basari;
-                int cap = 52;
-                var daire = new Rectangle((pic.Width - cap) / 2, pic.Height / 2 - 42, cap, cap);
-                using (var halkaFirca = new SolidBrush(Color.FromArgb(48, vurguRengi)))
-                    g.FillEllipse(halkaFirca, daire);
-                using (var halkaKalem = new Pen(Color.FromArgb(150, vurguRengi), 1.5f))
-                    g.DrawEllipse(halkaKalem, daire);
-
-                string kategoriIkonu = KategoriIkonuGetir(ilan.KategoriAdi, satis);
-                using var ikonFont = TemaRenkleri.BaslikFont(16f);
-                using var sfMerkez = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                using var ikonFirca = new SolidBrush(TemaRenkleri.MetinKoyu);
-                g.DrawString(kategoriIkonu, ikonFont, ikonFirca, daire, sfMerkez);
-
-                string kategoriEtiketi = string.IsNullOrWhiteSpace(ilan.KategoriAdi)
-                    ? (satis ? "ÜRÜN GÖRSELİ" : "İHTİYAÇ İLANI")
-                    : ilan.KategoriAdi.ToUpperInvariant();
-                using var sfKirp = new StringFormat
-                {
-                    Alignment = StringAlignment.Center,
-                    LineAlignment = StringAlignment.Center,
-                    Trimming = StringTrimming.EllipsisCharacter,
-                    FormatFlags = StringFormatFlags.NoWrap
-                };
-                using (var f = new SolidBrush(TemaRenkleri.MetinKoyu))
-                {
-                    var yaziAlani = new RectangleF(10, daire.Bottom + 6, pic.Width - 20, 20);
-                    g.DrawString(kategoriEtiketi, TemaRenkleri.AltBaslikFont(8.25f), f, yaziAlani, sfKirp);
-                }
-                using (var altFirca = new SolidBrush(TemaRenkleri.MetinSoluk))
-                {
-                    var altAlan = new RectangleF(10, daire.Bottom + 24, pic.Width - 20, 16);
-                    g.DrawString(satis ? "Satılık Kampüs İlanı" : "Aranan / İhtiyaç İlanı", TemaRenkleri.KucukFont(7.5f), altFirca, altAlan, sfKirp);
-                }
-            };
-        }
-
-        pic.Resize += (_, _) =>
-        {
-            if (pic.Width > 4 && pic.Height > 4)
-            {
-                using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, pic.Width, pic.Height), 10);
-                var eski = pic.Region;
-                pic.Region = new Region(yol);
-                eski?.Dispose();
-            }
-        };
-        using (var ilkYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, pic.Width, pic.Height), 10))
-        {
-            pic.Region = new Region(ilkYol);
-        }
-
-        var rozet = new Label
-        {
-            Text = satis ? "SATILIK" : "İHTİYAÇ",
-            Font = TemaRenkleri.AltBaslikFont(7.75f),
-            ForeColor = Color.White,
-            BackColor = satis ? TemaRenkleri.Mor : TemaRenkleri.Uyari,
-            AutoSize = true,
-            Padding = new Padding(8, 3, 8, 3),
-            Location = new Point(12, 170)
-        };
-
-        var durumEtiket = new Label
-        {
-            Text = satis ? $"✦ {UrunDurumlari.EtiketGetir(ilan.UrunDurumu)}" : "✦ Kampüs İçi",
-            Font = TemaRenkleri.AltBaslikFont(7.5f),
-            ForeColor = TemaRenkleri.Basari,
-            BackColor = TemaRenkleri.BasariArka,
-            AutoSize = true,
-            Padding = new Padding(7, 3, 7, 3),
-            Location = new Point(92, 170)
-        };
-
-        var lblFiyat = new Label
-        {
-            Text = satis ? $"{ilan.GosterilenTutar:N2} ₺" : $"Bütçe: {ilan.GosterilenTutar:N2} ₺",
-            Font = TemaRenkleri.BaslikFont(12.5f),
-            ForeColor = TemaRenkleri.Basari,
-            BackColor = TemaRenkleri.BasariArka,
-            Padding = new Padding(8, 2, 8, 2),
-            Location = new Point(12, 198),
-            AutoSize = true
-        };
-        lblFiyat.Resize += (_, _) =>
-        {
-            if (lblFiyat.Width > 6 && lblFiyat.Height > 6)
-            {
-                using var fiyatYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, lblFiyat.Width, lblFiyat.Height), 8);
-                var eski = lblFiyat.Region;
-                lblFiyat.Region = new Region(fiyatYol);
-                eski?.Dispose();
-            }
-        };
-
-        var lblBaslik = new Label
-        {
-            Text = ilan.Baslik,
-            Font = TemaRenkleri.AltBaslikFont(10.5f),
-            ForeColor = TemaRenkleri.MetinKoyu,
-            Location = new Point(12, 228),
-            Size = new Size(256, 40),
-            AutoEllipsis = true,
-            UseMnemonic = false
-        };
-
-        var ayirici = new Panel
-        {
-            Location = new Point(12, 271),
-            Size = new Size(256, 1),
-            BackColor = TemaRenkleri.Kenarlik
-        };
-
-        var lblAlt = new Label
-        {
-            Text = $"{ilan.KategoriAdi} • 👁 {ilan.GoruntulenmeSayisi}\n{ilan.SaticiAdSoyad}",
-            Font = TemaRenkleri.KucukFont(8.5f),
-            ForeColor = TemaRenkleri.MetinSoluk,
-            Location = new Point(12, 276),
-            Size = new Size(256, 36),
-            UseMnemonic = false
-        };
-
-        EventHandler acDetay = async (_, _) =>
+        var kart = new IlanKartiKontrolu(ilan);
+        kart.DetayIstendi += async (_, _) =>
         {
             using var frm = new IlanDetayForm(ilan.IlanId, _ilanServisi, _kategoriServisi, _teklifServisi, _sosyalServis, _raporServisi, _oturum);
             frm.ShowDialog(this);
             await IlanlariYukleAsync();
         };
-
-        kart.Click += acDetay;
-        pic.Click += acDetay;
-        lblBaslik.Click += acDetay;
-        lblFiyat.Click += acDetay;
-        lblAlt.Click += acDetay;
-
-        durumEtiket.Click += acDetay;
-
-        var kontroller = new List<Control>();
-
-        // Sağ üst köşede tek tıkla favoriye ekleme / çıkarma kalp rozeti
-        var btnKalp = new Label
-        {
-            Text = ilan.FavorideMi ? "♥" : "♡",
-            Font = TemaRenkleri.BaslikFont(11.5f),
-            ForeColor = ilan.FavorideMi ? Color.White : TemaRenkleri.MetinKoyu,
-            BackColor = ilan.FavorideMi ? TemaRenkleri.Hata : TemaRenkleri.KartArkaPlan,
-            AutoSize = false,
-            Size = new Size(30, 28),
-            TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(230, 18),
-            Cursor = Cursors.Hand
-        };
-        using (var kalpYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, 30, 28), 14))
-        {
-            btnKalp.Region = new Region(kalpYol);
-        }
-        btnKalp.Click += async (_, _) =>
+        kart.FavoriDegistirIstendi += async (_, _) =>
         {
             if (_oturum.AktifKullanici is null) return;
             bool yeniDurum = await _sosyalServis.FavoriEkleCikarAsync(_oturum.AktifKullanici.KullaniciId, ilan.IlanId);
             ilan.FavorideMi = yeniDurum;
-            btnKalp.Text = yeniDurum ? "♥" : "♡";
-            btnKalp.ForeColor = yeniDurum ? Color.White : TemaRenkleri.MetinKoyu;
-            btnKalp.BackColor = yeniDurum ? TemaRenkleri.Hata : TemaRenkleri.KartArkaPlan;
+            kart.Invalidate();
             ToastBildirim.Goster(this, "Favoriler", yeniDurum ? "İlan favorilere eklendi." : "İlan favorilerden çıkarıldı.");
         };
-        kontroller.Add(btnKalp);
+        return kart;
+    }
 
-        // Son 3 gun icinde yayinlanan ilanlara kose rozeti (z-sirasi: pic'in ustunde olmasi icin once eklenir)
-        if ((DateTime.Now - ilan.OlusturmaTarihi).TotalDays <= 3)
+    /// <summary>
+    /// Kaydırma sırasında titreme/yırtılma ve iz kalmasını önleyen çift tamponlu akış paneli.
+    /// </summary>
+    private sealed class CiftTamponluAkisPaneli : FlowLayoutPanel
+    {
+        public CiftTamponluAkisPaneli()
         {
-            var yeniRozet = new Label
-            {
-                Text = "✨ YENİ",
-                Font = TemaRenkleri.AltBaslikFont(7.5f),
-                ForeColor = Color.White,
-                BackColor = TemaRenkleri.Basari,
-                AutoSize = true,
-                Padding = new Padding(7, 3, 7, 3),
-                Location = new Point(20, 20),
-                Cursor = Cursors.Hand
-            };
-            yeniRozet.Click += acDetay;
-            kontroller.Add(yeniRozet);
+            DoubleBuffered = true;
+            SetStyle(
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.ResizeRedraw,
+                true);
+            UpdateStyles();
         }
 
-        kontroller.AddRange(new Control[] { pic, rozet, durumEtiket, lblFiyat, lblBaslik, ayirici, lblAlt });
-        kart.Controls.AddRange(kontroller.ToArray());
-        return kart;
+        protected override void OnScroll(ScrollEventArgs se)
+        {
+            base.OnScroll(se);
+            Invalidate(true);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            Invalidate(true);
+        }
+    }
+
+    /// <summary>
+    /// Tek pencere tanıtıcısı (1 HWND) kullanan, tamamen çift tamponlu ve önbellekli
+    /// küçük resimli ilan kartı kontrolü. Kaydırma performansını dramatik şekilde artırır.
+    /// </summary>
+    private sealed class IlanKartiKontrolu : Control
+    {
+        private readonly Ilan _ilan;
+        private readonly Rectangle _kalpAlani = new(232, 18, 30, 28);
+        private bool _hover;
+        private bool _kalpHover;
+
+        public event EventHandler? DetayIstendi;
+        public event EventHandler? FavoriDegistirIstendi;
+
+        public IlanKartiKontrolu(Ilan ilan)
+        {
+            _ilan = ilan;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.UserPaint |
+                ControlStyles.ResizeRedraw,
+                true);
+
+            Size = new Size(280, 320);
+            Margin = new Padding(0, 0, 14, 14);
+            BackColor = TemaRenkleri.ArkaPlan;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _hover = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hover = false;
+            _kalpHover = false;
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool uzerinde = _kalpAlani.Contains(e.Location);
+            if (uzerinde != _kalpHover)
+            {
+                _kalpHover = uzerinde;
+                Invalidate(_kalpAlani);
+            }
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button != MouseButtons.Left) return;
+
+            if (_kalpAlani.Contains(e.Location))
+                FavoriDegistirIstendi?.Invoke(this, EventArgs.Empty);
+            else
+                DetayIstendi?.Invoke(this, EventArgs.Empty);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            bool satis = _ilan.IlanTuru == IlanTurleri.Satis;
+
+            // Arka plan temizleme (scroll izi bırakmaz)
+            using (var temiz = new SolidBrush(TemaRenkleri.ArkaPlan))
+                g.FillRectangle(temiz, ClientRectangle);
+
+            var kartAlan = new Rectangle(2, 2, Width - 5, Height - 5);
+            using var kartYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(kartAlan, 14);
+
+            if (_hover)
+            {
+                Color haleRenk = TemaRenkleri.AktifMod == TemaModu.PembeYesil ? TemaRenkleri.Basari : TemaRenkleri.Mor;
+                using var hale = new Pen(Color.FromArgb(46, haleRenk), 4f);
+                g.DrawPath(hale, kartYol);
+            }
+
+            using (var dolgu = new SolidBrush(TemaRenkleri.KartArkaPlan))
+                g.FillPath(dolgu, kartYol);
+
+            // Üst vurgu şeridi
+            var ustDurum = g.Save();
+            g.SetClip(kartYol);
+            using (var serit = new LinearGradientBrush(
+                new Rectangle(kartAlan.X, kartAlan.Y, kartAlan.Width, 3),
+                Color.FromArgb(_hover ? 215 : 90, TemaRenkleri.Mor),
+                Color.FromArgb(_hover ? 215 : 90, TemaRenkleri.VurguIkincil),
+                LinearGradientMode.Horizontal))
+            {
+                g.FillRectangle(serit, kartAlan.X, kartAlan.Y, kartAlan.Width, 3);
+            }
+            g.Restore(ustDurum);
+
+            // Kapak görseli alanı
+            var fotoRect = new Rectangle(12, 12, 256, 150);
+            using (var fotoYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(fotoRect, 10))
+            {
+                var fotoDurum = g.Save();
+                g.SetClip(fotoYol);
+
+                using (var fotoZemin = new SolidBrush(TemaRenkleri.GirdiArkaPlan))
+                    g.FillRectangle(fotoZemin, fotoRect);
+
+                var kucukResim = GorselYukleyici.KucukResimGetir(_ilan.KapakFotoYolu, 256, 150);
+                if (kucukResim is not null)
+                {
+                    float olcek = Math.Min((float)fotoRect.Width / kucukResim.Width, (float)fotoRect.Height / kucukResim.Height);
+                    int w = (int)Math.Round(kucukResim.Width * olcek);
+                    int h = (int)Math.Round(kucukResim.Height * olcek);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(kucukResim, fotoRect.X + (fotoRect.Width - w) / 2, fotoRect.Y + (fotoRect.Height - h) / 2, w, h);
+                }
+                else
+                {
+                    using var gecis = new LinearGradientBrush(
+                        fotoRect,
+                        Color.FromArgb(38, TemaRenkleri.Mor),
+                        Color.FromArgb(46, TemaRenkleri.VurguIkincil),
+                        LinearGradientMode.ForwardDiagonal);
+                    g.FillRectangle(gecis, fotoRect);
+
+                    Color vurgu = satis ? TemaRenkleri.Mor : TemaRenkleri.Basari;
+                    var daire = new Rectangle(fotoRect.X + (fotoRect.Width - 52) / 2, fotoRect.Y + 33, 52, 52);
+                    using (var halkaFirca = new SolidBrush(Color.FromArgb(48, vurgu)))
+                        g.FillEllipse(halkaFirca, daire);
+                    using (var halkaKalem = new Pen(Color.FromArgb(150, vurgu), 1.5f))
+                        g.DrawEllipse(halkaKalem, daire);
+
+                    using var ikonFont = TemaRenkleri.BaslikFont(16f);
+                    TextRenderer.DrawText(
+                        g,
+                        KategoriIkonuGetir(_ilan.KategoriAdi, satis),
+                        ikonFont,
+                        daire,
+                        TemaRenkleri.MetinKoyu,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+                    string katUst = string.IsNullOrWhiteSpace(_ilan.KategoriAdi)
+                        ? (satis ? "ÜRÜN GÖRSELİ" : "İHTİYAÇ İLANI")
+                        : _ilan.KategoriAdi.ToUpperInvariant();
+                    using var katFont = TemaRenkleri.AltBaslikFont(8f);
+                    TextRenderer.DrawText(
+                        g,
+                        katUst,
+                        katFont,
+                        new Rectangle(fotoRect.X + 8, daire.Bottom + 6, fotoRect.Width - 16, 18),
+                        TemaRenkleri.MetinKoyu,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+
+                    using var altBilgiFont = TemaRenkleri.KucukFont(7.5f);
+                    TextRenderer.DrawText(
+                        g,
+                        satis ? "Satılık Kampüs İlanı" : "Aranan / İhtiyaç İlanı",
+                        altBilgiFont,
+                        new Rectangle(fotoRect.X + 8, daire.Bottom + 24, fotoRect.Width - 16, 16),
+                        TemaRenkleri.MetinSoluk,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                }
+
+                g.Restore(fotoDurum);
+            }
+
+            // Sol üst: Son 3 gün rozeti
+            if ((DateTime.Now - _ilan.OlusturmaTarihi).TotalDays <= 3)
+            {
+                var yeniRect = new Rectangle(18, 18, 60, 22);
+                using var yeniYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(yeniRect, 8);
+                using var yeniDolgu = new SolidBrush(TemaRenkleri.Basari);
+                g.FillPath(yeniDolgu, yeniYol);
+                using var yeniFont = TemaRenkleri.AltBaslikFont(7.25f);
+                TextRenderer.DrawText(
+                    g,
+                    "✨ YENİ",
+                    yeniFont,
+                    yeniRect,
+                    Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // Sağ alt (fotoğraf içi): Çoklu fotoğraf sayısı rozeti
+            if (_ilan.FotoSayisi > 1)
+            {
+                var sayiRect = new Rectangle(214, 134, 48, 22);
+                using var sayiYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(sayiRect, 8);
+                using var sayiDolgu = new SolidBrush(Color.FromArgb(190, 15, 23, 42));
+                g.FillPath(sayiDolgu, sayiYol);
+                using var sayiFont = TemaRenkleri.AltBaslikFont(7.5f);
+                TextRenderer.DrawText(
+                    g,
+                    $"📷 {_ilan.FotoSayisi}",
+                    sayiFont,
+                    sayiRect,
+                    Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // Sağ üst: Kalp (Favori) rozeti
+            using (var kalpYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(_kalpAlani, 14))
+            using (var kalpDolgu = new SolidBrush(
+                _ilan.FavorideMi
+                    ? TemaRenkleri.Hata
+                    : (_kalpHover ? TemaRenkleri.AcikMor : TemaRenkleri.KartArkaPlan)))
+            {
+                g.FillPath(kalpDolgu, kalpYol);
+                using var kalpKenar = new Pen(_ilan.FavorideMi ? TemaRenkleri.Hata : TemaRenkleri.Kenarlik, 1f);
+                g.DrawPath(kalpKenar, kalpYol);
+            }
+            using (var kalpFont = TemaRenkleri.BaslikFont(11f))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    _ilan.FavorideMi ? "♥" : "♡",
+                    kalpFont,
+                    _kalpAlani,
+                    _ilan.FavorideMi ? Color.White : TemaRenkleri.MetinKoyu,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // Tür ve ürün durumu rozetleri
+            using (var rozetFont = TemaRenkleri.AltBaslikFont(7.5f))
+            {
+                string turMetin = satis ? "SATILIK" : "İHTİYAÇ";
+                var turBoyut = TextRenderer.MeasureText(turMetin, rozetFont);
+                var turRect = new Rectangle(12, 170, turBoyut.Width + 12, 22);
+                using (var turYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(turRect, 6))
+                using (var turDolgu = new SolidBrush(satis ? TemaRenkleri.Mor : TemaRenkleri.Uyari))
+                    g.FillPath(turDolgu, turYol);
+                TextRenderer.DrawText(
+                    g,
+                    turMetin,
+                    rozetFont,
+                    turRect,
+                    Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+                string durumMetin = satis ? $"✦ {UrunDurumlari.EtiketGetir(_ilan.UrunDurumu)}" : "✦ Kampüs İçi";
+                var durumBoyut = TextRenderer.MeasureText(durumMetin, rozetFont);
+                var durumRect = new Rectangle(turRect.Right + 8, 170, durumBoyut.Width + 12, 22);
+                using (var durumYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(durumRect, 6))
+                using (var durumDolgu = new SolidBrush(TemaRenkleri.BasariArka))
+                    g.FillPath(durumDolgu, durumYol);
+                TextRenderer.DrawText(
+                    g,
+                    durumMetin,
+                    rozetFont,
+                    durumRect,
+                    TemaRenkleri.Basari,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // Fiyat hapı
+            using (var fiyatFont = TemaRenkleri.BaslikFont(12f))
+            {
+                string fiyatMetin = satis ? $"{_ilan.GosterilenTutar:N2} ₺" : $"Bütçe: {_ilan.GosterilenTutar:N2} ₺";
+                var fiyatBoyut = TextRenderer.MeasureText(fiyatMetin, fiyatFont);
+                var fiyatRect = new Rectangle(12, 198, Math.Min(256, fiyatBoyut.Width + 14), 26);
+                using (var fiyatYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(fiyatRect, 8))
+                using (var fiyatDolgu = new SolidBrush(TemaRenkleri.BasariArka))
+                    g.FillPath(fiyatDolgu, fiyatYol);
+                TextRenderer.DrawText(
+                    g,
+                    fiyatMetin,
+                    fiyatFont,
+                    fiyatRect,
+                    TemaRenkleri.Basari,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+
+            // Başlık (2 satır)
+            using (var baslikFont = TemaRenkleri.AltBaslikFont(10f))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    _ilan.Baslik,
+                    baslikFont,
+                    new Rectangle(12, 229, 256, 38),
+                    TemaRenkleri.MetinKoyu,
+                    TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            }
+
+            // Ayırıcı
+            using (var ayirici = new Pen(TemaRenkleri.Kenarlik, 1f))
+                g.DrawLine(ayirici, 12, 271, 268, 271);
+
+            // Satıcı avatarı ve alt bilgi
+            AvatarGorunumu.DaireselAvatarCiz(
+                g,
+                new Rectangle(12, 281, 26, 26),
+                _ilan.SaticiAdSoyad,
+                _ilan.SaticiProfilFotoYolu);
+
+            using (var altFont = TemaRenkleri.KucukFont(8.25f))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    $"{_ilan.KategoriAdi} • 👁 {_ilan.GoruntulenmeSayisi}",
+                    altFont,
+                    new Rectangle(44, 278, 224, 16),
+                    TemaRenkleri.MetinSoluk,
+                    TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+
+                TextRenderer.DrawText(
+                    g,
+                    _ilan.SaticiAdSoyad,
+                    altFont,
+                    new Rectangle(44, 294, 224, 16),
+                    TemaRenkleri.MetinKoyu,
+                    TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            }
+
+            // Dış kenarlık
+            Color kenarRengi = _hover
+                ? (TemaRenkleri.AktifMod == TemaModu.PembeYesil ? TemaRenkleri.Basari : TemaRenkleri.Mor)
+                : TemaRenkleri.Kenarlik;
+            using var kartKenar = new Pen(kenarRengi, _hover ? 1.8f : 1.1f);
+            g.DrawPath(kartKenar, kartYol);
+        }
     }
 
     private async Task YeniIlanAcAsync()

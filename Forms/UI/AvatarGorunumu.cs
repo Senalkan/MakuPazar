@@ -12,10 +12,13 @@ namespace MakuPazar.WinForms.UI;
 public sealed class AvatarGorunumu : Control
 {
     private const int HalkaPayi = 30;
+    private static readonly object OnbellekKilit = new();
+    private static readonly Dictionary<string, (DateTime YazmaZamaniUtc, Image? Resim)> Onbellek = new(StringComparer.OrdinalIgnoreCase);
 
     private Image? _foto;
     private string _adSoyad = string.Empty;
     private string? _fotoYolu;
+    private bool _halkaGoster = true;
 
     public AvatarGorunumu()
     {
@@ -64,6 +67,19 @@ public sealed class AvatarGorunumu : Control
         }
     }
 
+    /// <summary>Avatar çevresinde dış neon halka çizilip çizilmeyeceğini belirler.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool HalkaGoster
+    {
+        get => _halkaGoster;
+        set
+        {
+            if (_halkaGoster == value) return;
+            _halkaGoster = value;
+            Invalidate();
+        }
+    }
+
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
@@ -77,17 +93,21 @@ public sealed class AvatarGorunumu : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-        int cap = Math.Max(40, Math.Min(Width, Height) - HalkaPayi);
+        int pay = _halkaGoster ? HalkaPayi : 4;
+        int cap = Math.Max(20, Math.Min(Width, Height) - pay);
         var daire = new Rectangle((Width - cap) / 2, (Height - cap) / 2, cap, cap);
         var halkaAlani = RectangleF.Inflate(daire, HalkaPayi / 2f, HalkaPayi / 2f);
 
-        // --- Dış neon parlama ---
-        for (int katman = 3; katman >= 1; katman--)
+        if (_halkaGoster)
         {
-            using var hale = new Pen(
-                Color.FromArgb(14 * katman, NeonCizim.Mor),
-                2f + katman * 3.5f);
-            g.DrawEllipse(hale, halkaAlani);
+            // --- Dış neon parlama ---
+            for (int katman = 3; katman >= 1; katman--)
+            {
+                using var hale = new Pen(
+                    Color.FromArgb(14 * katman, NeonCizim.Mor),
+                    2f + katman * 3.5f);
+                g.DrawEllipse(hale, halkaAlani);
+            }
         }
 
         // --- Fotoğraf veya baş harfler ---
@@ -125,17 +145,121 @@ public sealed class AvatarGorunumu : Control
             g.Restore(durum);
         }
 
-        // --- Neon halka: degrade çekirdek ---
-        using (var gecis = new LinearGradientBrush(
-            Rectangle.Round(halkaAlani), NeonCizim.Mor, NeonCizim.Camgobegi, 45f))
-        using (var kalem = new Pen(gecis, 2.4f))
+        if (_halkaGoster)
         {
-            g.DrawEllipse(kalem, halkaAlani);
+            // --- Neon halka: degrade çekirdek ---
+            using (var gecis = new LinearGradientBrush(
+                Rectangle.Round(halkaAlani), NeonCizim.Mor, NeonCizim.Camgobegi, 45f))
+            using (var kalem = new Pen(gecis, 2.4f))
+            {
+                g.DrawEllipse(kalem, halkaAlani);
+            }
+        }
+        else
+        {
+            using var disKalem = new Pen(TemaRenkleri.Mor, 1.8f);
+            g.DrawEllipse(disKalem, daire);
         }
 
         // --- İç ince kenar ---
         using (var kenar = new Pen(Color.FromArgb(80, 255, 255, 255), 1f))
             g.DrawEllipse(kenar, daire);
+    }
+
+    /// <summary>
+    /// ListBox, kart, üst çubuk veya podyum gibi alanlarda dosya kilitlemeden önbellekli
+    /// dairesel kullanıcı avatarı (fotoğraf varsa fotoğraf, yoksa baş harfler) çizer.
+    /// </summary>
+    public static void DaireselAvatarCiz(
+        Graphics g,
+        Rectangle daire,
+        string adSoyad,
+        string? fotoYolu,
+        Color? kenarRengi = null)
+    {
+        if (daire.Width < 4 || daire.Height < 4) return;
+
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+        var resim = OnbellektenFotoGetir(fotoYolu);
+
+        using (var yol = new GraphicsPath())
+        {
+            yol.AddEllipse(daire);
+            var durum = g.Save();
+            g.SetClip(yol);
+
+            if (resim is not null)
+            {
+                lock (OnbellekKilit)
+                {
+                    float olcek = Math.Max((float)daire.Width / resim.Width, (float)daire.Height / resim.Height);
+                    int w = (int)Math.Ceiling(resim.Width * olcek);
+                    int h = (int)Math.Ceiling(resim.Height * olcek);
+                    var kutu = new Rectangle(
+                        daire.X + (daire.Width - w) / 2,
+                        daire.Y + (daire.Height - h) / 2,
+                        w,
+                        h);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(resim, kutu);
+                }
+            }
+            else
+            {
+                using var firca = new LinearGradientBrush(
+                    daire, TemaRenkleri.Mor, TemaRenkleri.VurguIkincil, 48f);
+                g.FillEllipse(firca, daire);
+
+                string basHarfler = BasHarfler(adSoyad);
+                float fontBoyut = Math.Max(8f, daire.Height * 0.36f);
+                using var font = new Font("Segoe UI", fontBoyut, FontStyle.Bold, GraphicsUnit.Pixel);
+                using var bicim = new StringFormat
+                {
+                    Alignment = StringAlignment.Center,
+                    LineAlignment = StringAlignment.Center
+                };
+                g.DrawString(basHarfler, font, Brushes.White, daire, bicim);
+            }
+
+            g.Restore(durum);
+        }
+
+        Color kenar = kenarRengi ?? Color.FromArgb(115, TemaRenkleri.VurguIkincil);
+        using var kalem = new Pen(kenar, 1.3f);
+        g.DrawEllipse(kalem, daire);
+    }
+
+    private static Image? OnbellektenFotoGetir(string? fotoYolu)
+    {
+        if (string.IsNullOrWhiteSpace(fotoYolu))
+            return null;
+
+        try
+        {
+            if (!File.Exists(fotoYolu))
+                return null;
+
+            DateTime sonYazma = File.GetLastWriteTimeUtc(fotoYolu);
+            lock (OnbellekKilit)
+            {
+                if (Onbellek.TryGetValue(fotoYolu, out var kayit) && kayit.YazmaZamaniUtc == sonYazma)
+                    return kayit.Resim;
+
+                Image? yuklenen = GorselYukleyici.Yukle(fotoYolu, out _);
+
+                if (Onbellek.TryGetValue(fotoYolu, out var eski) && eski.Resim is not null)
+                    eski.Resim.Dispose();
+
+                Onbellek[fotoYolu] = (sonYazma, yuklenen);
+                return yuklenen;
+            }
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void FotoyuDaireyeCiz(Graphics g, Rectangle hedef)
@@ -167,18 +291,7 @@ public sealed class AvatarGorunumu : Control
         if (string.IsNullOrWhiteSpace(_fotoYolu) || !File.Exists(_fotoYolu))
             return;
 
-        try
-        {
-            // Dosya kilidi bırakmamak için görüntüyü belleğe kopyalıyoruz.
-            using var akis = new FileStream(
-                _fotoYolu, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var gecici = Image.FromStream(akis);
-            _foto = new Bitmap(gecici);
-        }
-        catch (Exception)
-        {
-            _foto = null;
-        }
+        _foto = GorselYukleyici.Yukle(_fotoYolu, out _);
     }
 
     private static string BasHarfler(string adSoyad)

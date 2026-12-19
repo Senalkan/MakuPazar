@@ -129,13 +129,33 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
                 Cursor = Cursors.Hand
             };
 
+            var pnlAvatar = new CiftTamponluPanel
+            {
+                Location = new Point(12, 24),
+                Size = new Size(50, 50),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand
+            };
+            string avatarAd = satici.AdSoyad;
+            string? avatarYol = satici.ProfilFotoYolu;
+            Color avatarKenar = i == 0 ? TemaRenkleri.Uyari : TemaRenkleri.Mor;
+            pnlAvatar.Paint += (_, e) =>
+            {
+                AvatarGorunumu.DaireselAvatarCiz(
+                    e.Graphics,
+                    new Rectangle(2, 2, 46, 46),
+                    avatarAd,
+                    avatarYol,
+                    avatarKenar);
+            };
+
             var lblRozet = new Label
             {
                 Text = madalyalar[i],
                 Font = TemaRenkleri.AltBaslikFont(8.5f),
                 ForeColor = i == 0 ? TemaRenkleri.Uyari : TemaRenkleri.Mor,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 10),
+                Location = new Point(72, 12),
                 AutoSize = true,
                 Cursor = Cursors.Hand
             };
@@ -146,8 +166,8 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
                 Font = TemaRenkleri.BaslikFont(11.5f),
                 ForeColor = TemaRenkleri.MetinKoyu,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 34),
-                Size = new Size(260, 24),
+                Location = new Point(72, 34),
+                Size = new Size(200, 24),
                 AutoEllipsis = true,
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
@@ -157,10 +177,10 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
             var lblDetay = new Label
             {
                 Text = $"{satici.ToplamSatisSayisi} satış  •  {satici.ToplamSatisCirosu:N0} ₺  •  {puanBilgi}",
-                Font = TemaRenkleri.KucukFont(8.75f),
+                Font = TemaRenkleri.KucukFont(8.5f),
                 ForeColor = TemaRenkleri.Basari,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 64),
+                Location = new Point(72, 62),
                 AutoSize = true,
                 Cursor = Cursors.Hand
             };
@@ -172,11 +192,12 @@ public sealed class SaticiSiralamasiKontrolu : UserControl
                 frm.ShowDialog(this);
             };
             kart.Click += ac;
+            pnlAvatar.Click += ac;
             lblRozet.Click += ac;
             lblAd.Click += ac;
             lblDetay.Click += ac;
 
-            kart.Controls.AddRange(new Control[] { lblRozet, lblAd, lblDetay });
+            kart.Controls.AddRange(new Control[] { pnlAvatar, lblRozet, lblAd, lblDetay });
             _podyumIzgara.Controls.Add(kart, i, 0);
         }
 

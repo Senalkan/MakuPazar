@@ -52,6 +52,7 @@ public sealed class GirisForm : Form
         _varsayilanUniversite = varsayilanUniversite;
 
         Text = "MaküPazar — Öğrenci Girişi";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(1000, 650);
         MinimumSize = new Size(940, 620);
         StartPosition = FormStartPosition.CenterScreen;
@@ -76,11 +77,11 @@ public sealed class GirisForm : Form
 
         var logoKutusu = new CiftTamponluPanel
         {
-            Location = new Point(36, 58),
-            Size = new Size(56, 56),
+            Location = new Point(36, 48),
+            Size = new Size(68, 68),
             BackColor = Color.Transparent
         };
-        logoKutusu.Paint += (_, e) => LogoIsaretiCiz(e.Graphics, logoKutusu.ClientRectangle);
+        logoKutusu.Paint += (_, e) => MarkaLogosu.Ciz(e.Graphics, logoKutusu.ClientRectangle, 16);
 
         var lblMarka = new Label
         {
@@ -342,35 +343,6 @@ public sealed class GirisForm : Form
 
         using var ayirici = new Pen(TemaRenkleri.Kenarlik);
         g.DrawLine(ayirici, alan.Width - 1, 0, alan.Width - 1, alan.Height);
-    }
-
-    /// <summary>
-    /// Marka logosu: gradyanli yuvarlatilmis kare icinde "M" harfi.
-    /// </summary>
-    private static void LogoIsaretiCiz(Graphics g, Rectangle alan)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        var kutu = new Rectangle(alan.X + 1, alan.Y + 1, alan.Width - 3, alan.Height - 3);
-        using var yol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(kutu, 16);
-
-        using (var firca = new LinearGradientBrush(
-                   kutu,
-                   TemaRenkleri.Mor,
-                   TemaRenkleri.VurguIkincil,
-                   LinearGradientMode.ForwardDiagonal))
-        {
-            g.FillPath(firca, yol);
-        }
-
-        using var yazi = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Point);
-        var olcum = g.MeasureString("M", yazi);
-        g.DrawString(
-            "M",
-            yazi,
-            Brushes.White,
-            alan.X + (alan.Width - olcum.Width) / 2f,
-            alan.Y + (alan.Height - olcum.Height) / 2f - 1);
     }
 
     private static void SekmeButonunuBicimlendir(Button btn, bool aktif)

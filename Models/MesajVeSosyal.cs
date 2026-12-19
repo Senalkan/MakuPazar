@@ -9,6 +9,7 @@ public sealed class SohbetKisisi
     public int KarsiTarafId { get; set; }
     public string KarsiTarafAdSoyad { get; set; } = string.Empty;
     public string KarsiTarafBolum { get; set; } = string.Empty;
+    public string? KarsiTarafFotoYolu { get; set; }
     public DateTime SonMesajTarihi { get; set; }
     public int OkunmamisSayisi { get; set; }
     public string SonMesajIcerik { get; set; } = string.Empty;
@@ -23,6 +24,7 @@ public sealed class Mesaj
     public int MesajId { get; set; }
     public int GonderenId { get; set; }
     public string GonderenAdSoyad { get; set; } = string.Empty;
+    public string? GonderenFotoYolu { get; set; }
     public int AliciId { get; set; }
     public string AliciAdSoyad { get; set; } = string.Empty;
     public int? IlanId { get; set; }
@@ -45,8 +47,11 @@ public sealed class Degerlendirme
 {
     public int DegerlendirmeId { get; set; }
     public int SiparisId { get; set; }
+    public int IlanId { get; set; }
+    public string IlanBaslik { get; set; } = string.Empty;
     public int DegerlendirenId { get; set; }
     public string DegerlendirenAdSoyad { get; set; } = string.Empty;
+    public string? DegerlendirenFotoYolu { get; set; }
     public byte Puan { get; set; }
     public string? Yorum { get; set; }
     public DateTime OlusturmaTarihi { get; set; }

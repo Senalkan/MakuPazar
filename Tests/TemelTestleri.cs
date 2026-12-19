@@ -276,4 +276,240 @@ public sealed class TemelTestleri
             }
         }
     }
+
+    /// <summary>
+    /// Karşılıklı onaylı siparişte yalnızca alıcının teslim alıp siparişi tamamlayabildiğini,
+    /// satıcının tek taraflı tamamlayamadığını ve değerlendirme listesinin satılan ürün başlığını
+    /// döndürdüğünü doğrular.
+    /// </summary>
+    [Fact]
+    public async Task SiparisTeslimSadeceAliciVeDegerlendirmeUrunBasligi_DogruCalismali()
+    {
+        var db = BaglantiOlustur();
+        var kullaniciServisi = new KullaniciServisi(new KullaniciDeposu(db));
+        var kategoriServisi = new KategoriServisi(new KategoriDeposu(db));
+        var ilanServisi = new IlanServisi(new IlanDeposu(db));
+        var sosyalServis = new SiparisVeMesajServisi(new SiparisVeMesajDeposu(db));
+
+        string benzersiz = Guid.NewGuid().ToString("N")[..6];
+        int? saticiId = null;
+        int? aliciId = null;
+        int? ilanId = null;
+        int? siparisId = null;
+
+        try
+        {
+            var satici = await kullaniciServisi.KayitOlAsync(new KullaniciKayitIstegi
+            {
+                AdSoyad = "Test Satıcı",
+                OgrenciNo = $"2028{benzersiz[..4]}",
+                Eposta = $"satici.{benzersiz}@ogr.mehmetakif.edu.tr",
+                Sifre = "Test1234!",
+                Universite = "Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ)",
+                Bolum = "Bilgisayar Mühendisliği"
+            });
+            Assert.True(satici.Basarili, satici.Mesaj);
+            saticiId = satici.Veri!.KullaniciId;
+
+            var alici = await kullaniciServisi.KayitOlAsync(new KullaniciKayitIstegi
+            {
+                AdSoyad = "Test Alıcı",
+                OgrenciNo = $"2029{benzersiz[..4]}",
+                Eposta = $"alici.{benzersiz}@ogr.mehmetakif.edu.tr",
+                Sifre = "Test1234!",
+                Universite = "Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ)",
+                Bolum = "Yönetim Bilişim Sistemleri"
+            });
+            Assert.True(alici.Basarili, alici.Mesaj);
+            aliciId = alici.Veri!.KullaniciId;
+
+            var kategoriler = await kategoriServisi.AktifKategorileriGetirAsync();
+            Assert.NotEmpty(kategoriler);
+
+            string urunBaslik = $"Test Teslim Ürün {benzersiz}";
+            var ilanSonuc = await ilanServisi.IlanOlusturAsync(new IlanOlusturIstegi
+            {
+                KullaniciId = saticiId.Value,
+                KategoriId = kategoriler[0].KategoriId,
+                IlanTuru = IlanTurleri.Satis,
+                Baslik = urunBaslik,
+                Aciklama = "Test teslim doğrulama ilanı açıklaması",
+                Fiyat = 350.00m,
+                UrunDurumu = UrunDurumlari.YeniGibi
+            });
+            Assert.True(ilanSonuc.Basarili, ilanSonuc.Mesaj);
+            ilanId = ilanSonuc.Veri;
+
+            var siparisSonuc = await sosyalServis.SiparisOlusturAsync(
+                ilanId.Value, aliciId.Value, "MAKÜ Kütüphane Önü", 350.00m);
+            Assert.True(siparisSonuc.Basarili, siparisSonuc.Mesaj);
+            siparisId = siparisSonuc.Veri;
+
+            var saticiOnay = await sosyalServis.SiparisOnaylaAsync(siparisId.Value, saticiId.Value);
+            Assert.True(saticiOnay.Basarili, saticiOnay.Mesaj);
+
+            var aliciOnay = await sosyalServis.SiparisOnaylaAsync(siparisId.Value, aliciId.Value);
+            Assert.True(aliciOnay.Basarili, aliciOnay.Mesaj);
+
+            // Satıcı tek taraflı olarak siparişi 'Tamamlandi' yapamamalı.
+            var saticiTamamla = await sosyalServis.SiparisDurumGuncelleAsync(
+                siparisId.Value, saticiId.Value, SiparisDurumlari.Tamamlandi);
+            Assert.False(saticiTamamla.Basarili);
+
+            // Yalnızca alıcı teslim alıp siparişi tamamlayabilmeli.
+            var aliciTamamla = await sosyalServis.SiparisDurumGuncelleAsync(
+                siparisId.Value, aliciId.Value, SiparisDurumlari.Tamamlandi);
+            Assert.True(aliciTamamla.Basarili, aliciTamamla.Mesaj);
+
+            var degerlendirmeSonuc = await sosyalServis.DegerlendirmeEkleAsync(
+                siparisId.Value, aliciId.Value, 5, "Hızlı ve temiz teslimat.");
+            Assert.True(degerlendirmeSonuc.Basarili, degerlendirmeSonuc.Mesaj);
+
+            var yorumlar = await sosyalServis.KullaniciDegerlendirmeleriniGetirAsync(saticiId.Value);
+            var kayit = Assert.Single(yorumlar);
+            Assert.Equal(urunBaslik, kayit.IlanBaslik);
+            Assert.Equal(ilanId.Value, kayit.IlanId);
+        }
+        finally
+        {
+            await using var conn = await db.AcikBaglantiAlAsync();
+            if (siparisId.HasValue)
+            {
+                await using var cmd1 = new SqlCommand("DELETE FROM dbo.Degerlendirmeler WHERE SiparisId = @Id", conn);
+                cmd1.Parameters.AddWithValue("@Id", siparisId.Value);
+                await cmd1.ExecuteNonQueryAsync();
+
+                await using var cmd2 = new SqlCommand("DELETE FROM dbo.Siparisler WHERE SiparisId = @Id", conn);
+                cmd2.Parameters.AddWithValue("@Id", siparisId.Value);
+                await cmd2.ExecuteNonQueryAsync();
+            }
+            if (ilanId.HasValue)
+            {
+                await using var cmd3 = new SqlCommand("DELETE FROM dbo.Ilanlar WHERE IlanId = @Id", conn);
+                cmd3.Parameters.AddWithValue("@Id", ilanId.Value);
+                await cmd3.ExecuteNonQueryAsync();
+            }
+            foreach (var uid in new[] { saticiId, aliciId })
+            {
+                if (!uid.HasValue) continue;
+                await using var cmdB = new SqlCommand("DELETE FROM dbo.Bildirimler WHERE KullaniciId = @Id", conn);
+                cmdB.Parameters.AddWithValue("@Id", uid.Value);
+                await cmdB.ExecuteNonQueryAsync();
+
+                await using var cmdU = new SqlCommand("DELETE FROM dbo.Kullanicilar WHERE KullaniciId = @Id", conn);
+                cmdU.Parameters.AddWithValue("@Id", uid.Value);
+                await cmdU.ExecuteNonQueryAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Bir ilana birden fazla fotoğraf eklenebildiğini, ilkinin kapak olduğunu ve güncelleme sırasında
+    /// fotoğraf listesinin değiştirilebildiğini doğrular.
+    /// </summary>
+    [Fact]
+    public async Task IlanServisi_CokluFotoEklemeVeGuncelleme_BasariliOlmali()
+    {
+        var db = BaglantiOlustur();
+        var kullaniciServisi = new KullaniciServisi(new KullaniciDeposu(db));
+        var kategoriServisi = new KategoriServisi(new KategoriDeposu(db));
+        var ilanServisi = new IlanServisi(new IlanDeposu(db));
+
+        string benzersiz = Guid.NewGuid().ToString("N")[..6];
+        int? kullaniciId = null;
+        int? ilanId = null;
+        var geciciDosyalar = new List<string>();
+        var olusanFotoYollari = new List<string>();
+
+        try
+        {
+            for (int i = 1; i <= 3; i++)
+            {
+                string f = Path.Combine(Path.GetTempPath(), $"makupazar_test_{benzersiz}_{i}.png");
+                await File.WriteAllBytesAsync(f, new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+                geciciDosyalar.Add(f);
+            }
+
+            var kullanici = await kullaniciServisi.KayitOlAsync(new KullaniciKayitIstegi
+            {
+                AdSoyad = "Test Çoklu Foto",
+                OgrenciNo = $"2030{benzersiz[..4]}",
+                Eposta = $"foto.{benzersiz}@ogr.mehmetakif.edu.tr",
+                Sifre = "Test1234!",
+                Universite = "Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ)",
+                Bolum = "Bilgisayar Mühendisliği"
+            });
+            Assert.True(kullanici.Basarili, kullanici.Mesaj);
+            kullaniciId = kullanici.Veri!.KullaniciId;
+
+            var kategoriler = await kategoriServisi.AktifKategorileriGetirAsync();
+            Assert.NotEmpty(kategoriler);
+            int kategoriId = kategoriler[0].KategoriId;
+
+            var olustur = await ilanServisi.IlanOlusturAsync(new IlanOlusturIstegi
+            {
+                KullaniciId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                IlanTuru = IlanTurleri.Satis,
+                Baslik = $"Çoklu Foto Test {benzersiz}",
+                Aciklama = "Çoklu fotoğraf doğrulama testi",
+                Fiyat = 420.00m,
+                UrunDurumu = UrunDurumlari.YeniGibi,
+                FotoYollari = new List<string>(geciciDosyalar)
+            });
+            Assert.True(olustur.Basarili, olustur.Mesaj);
+            ilanId = olustur.Veri;
+
+            var detay1 = await ilanServisi.DetayGetirAsync(ilanId.Value, goruntulenmeArtir: false);
+            Assert.NotNull(detay1);
+            Assert.Equal(3, detay1!.Fotograflar.Count);
+            Assert.Equal(1, detay1.Fotograflar.Count(f => f.KapakMi));
+            olusanFotoYollari.AddRange(detay1.Fotograflar.Select(f => f.DosyaYolu));
+
+            var guncelle = await ilanServisi.IlanGuncelleAsync(new IlanGuncelleIstegi
+            {
+                IlanId = ilanId.Value,
+                IslemYapanId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                Baslik = $"Çoklu Foto Test Güncel {benzersiz}",
+                Aciklama = "Çoklu fotoğraf güncelleme testi",
+                Fiyat = 450.00m,
+                UrunDurumu = UrunDurumlari.Iyi,
+                IlanDurumu = IlanDurumlari.Aktif,
+                FotoYollari = new List<string> { detay1.Fotograflar[1].DosyaYolu, detay1.Fotograflar[2].DosyaYolu },
+                FotograflarGuncellendi = true
+            });
+            Assert.True(guncelle.Basarili, guncelle.Mesaj);
+
+            var detay2 = await ilanServisi.DetayGetirAsync(ilanId.Value, goruntulenmeArtir: false);
+            Assert.NotNull(detay2);
+            Assert.Equal(2, detay2!.Fotograflar.Count);
+            Assert.Equal(1, detay2.Fotograflar.Count(f => f.KapakMi));
+            Assert.Equal(detay1.Fotograflar[1].DosyaYolu, detay2.KapakFotoYolu);
+        }
+        finally
+        {
+            await using var conn = await db.AcikBaglantiAlAsync();
+            if (ilanId.HasValue)
+            {
+                await using var cmdI = new SqlCommand("DELETE FROM dbo.Ilanlar WHERE IlanId = @Id", conn);
+                cmdI.Parameters.AddWithValue("@Id", ilanId.Value);
+                await cmdI.ExecuteNonQueryAsync();
+            }
+            if (kullaniciId.HasValue)
+            {
+                await using var cmdB = new SqlCommand("DELETE FROM dbo.Bildirimler WHERE KullaniciId = @Id", conn);
+                cmdB.Parameters.AddWithValue("@Id", kullaniciId.Value);
+                await cmdB.ExecuteNonQueryAsync();
+
+                await using var cmdU = new SqlCommand("DELETE FROM dbo.Kullanicilar WHERE KullaniciId = @Id", conn);
+                cmdU.Parameters.AddWithValue("@Id", kullaniciId.Value);
+                await cmdU.ExecuteNonQueryAsync();
+            }
+            foreach (var f in geciciDosyalar.Concat(olusanFotoYollari).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try { if (File.Exists(f)) File.Delete(f); } catch { }
+            }
+        }
+    }
 }

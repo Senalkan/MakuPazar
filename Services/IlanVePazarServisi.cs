@@ -45,8 +45,9 @@ public sealed class IlanServisi
 
         try
         {
-            string? kopyaFotoYolu = GorseliYerelDepoyaKopyala(istek.FotoYolu);
-            istek.FotoYolu = kopyaFotoYolu;
+            var hazirFotolar = GorselleriHazirla(istek.FotoYolu, istek.FotoYollari);
+            istek.FotoYolu = hazirFotolar.FirstOrDefault();
+            istek.FotoYollari = hazirFotolar;
             int id = await _ilanDeposu.OlusturAsync(istek, iptal);
             return IslemSonucu<int>.Tamam(id, "İlan başarıyla yayınlandı.");
         }
@@ -69,8 +70,16 @@ public sealed class IlanServisi
 
         try
         {
-            if (!string.IsNullOrWhiteSpace(istek.FotoYolu))
+            if (istek.FotograflarGuncellendi)
+            {
+                var hazirFotolar = GorselleriHazirla(null, istek.FotoYollari);
+                istek.FotoYolu = hazirFotolar.FirstOrDefault();
+                istek.FotoYollari = hazirFotolar;
+            }
+            else if (!string.IsNullOrWhiteSpace(istek.FotoYolu))
+            {
                 istek.FotoYolu = GorseliYerelDepoyaKopyala(istek.FotoYolu);
+            }
 
             await _ilanDeposu.GuncelleAsync(istek, iptal);
             return IslemSonucu.Tamam("İlan güncellendi.");
@@ -109,6 +118,51 @@ public sealed class IlanServisi
 
     public Task<IReadOnlyList<Ilan>> KullaniciIlanlariniListeleAsync(int kullaniciId, string durumGrubu = "Tumu", CancellationToken iptal = default) =>
         _ilanDeposu.KullaniciIlanlariniListeleAsync(kullaniciId, durumGrubu, iptal);
+
+    private static List<string> GorselleriHazirla(string? tekFoto, List<string>? cokluFotolar)
+    {
+        var ham = new List<string>();
+        if (cokluFotolar is not null && cokluFotolar.Count > 0)
+        {
+            ham.AddRange(cokluFotolar);
+        }
+        else if (!string.IsNullOrWhiteSpace(tekFoto))
+        {
+            ham.Add(tekFoto);
+        }
+
+        string yerelKlasor = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MakuPazar",
+            "IlanFotograflari");
+
+        var sonuc = new List<string>();
+        var gorulenler = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string yol in ham)
+        {
+            if (sonuc.Count >= 6)
+                break;
+
+            if (string.IsNullOrWhiteSpace(yol) || !File.Exists(yol))
+                continue;
+
+            string tamYol = Path.GetFullPath(yol);
+            if (!gorulenler.Add(tamYol))
+                continue;
+
+            // Zaten kalıcı depoda veya demo görseller klasöründeyse gereksiz kopya oluşturma.
+            bool kaliciKonumda =
+                tamYol.StartsWith(Path.GetFullPath(yerelKlasor), StringComparison.OrdinalIgnoreCase) ||
+                tamYol.Contains(@"\Database\DemoGorseller\", StringComparison.OrdinalIgnoreCase);
+
+            string? kaydedilen = kaliciKonumda ? tamYol : GorseliYerelDepoyaKopyala(tamYol);
+            if (!string.IsNullOrWhiteSpace(kaydedilen))
+                sonuc.Add(kaydedilen);
+        }
+
+        return sonuc;
+    }
 
     private static string? GorseliYerelDepoyaKopyala(string? kaynakYol)
     {

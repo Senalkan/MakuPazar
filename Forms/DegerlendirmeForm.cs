@@ -24,6 +24,7 @@ public sealed class DegerlendirmeForm : Form
     public DegerlendirmeForm(string saticiAdSoyad)
     {
         Text = "MaküPazar — Satıcıyı Puanla";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(520, 480);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;

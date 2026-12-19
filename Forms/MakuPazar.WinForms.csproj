@@ -5,10 +5,12 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <RootNamespace>MakuPazar.WinForms</RootNamespace>
     <AssemblyName>MakuPazar.WinForms</AssemblyName>
+    <ApplicationIcon>..\Resources\makupazar_logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -42,12 +44,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Core\MakuPazar.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\appsettings.json" CopyToOutputDirectory="PreserveNewest" Link="appsettings.json" Condition="Exists('..\appsettings.json')" />
     <None Include="..\appsettings.example.json" CopyToOutputDirectory="PreserveNewest" Link="appsettings.example.json" />
+    <None Include="..\Resources\makupazar_logo.png" CopyToOutputDirectory="PreserveNewest" Link="Resources\makupazar_logo.png" Condition="Exists('..\Resources\makupazar_logo.png')" />
+    <None Include="..\Resources\makupazar_logo.ico" CopyToOutputDirectory="PreserveNewest" Link="Resources\makupazar_logo.ico" Condition="Exists('..\Resources\makupazar_logo.ico')" />
   </ItemGroup>
 
 </Project>

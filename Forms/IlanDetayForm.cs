@@ -23,10 +23,17 @@ public sealed class IlanDetayForm : Form
     private Ilan? _ilan;
 
     private readonly PictureBox _picFoto = new();
+    private readonly FlowLayoutPanel _pnlFotoSeridi = new();
+    private readonly Label _btnOncekiFoto = new();
+    private readonly Label _btnSonrakiFoto = new();
+    private readonly Label _lblFotoSayac = new();
+    private readonly List<string> _fotoYollari = new();
+    private int _aktifFotoIndex;
     private readonly Label _lblTurRozet = new();
     private readonly Label _lblBaslik = new();
     private readonly Label _lblFiyat = new();
     private readonly Label _lblMeta = new();
+    private readonly CiftTamponluPanel _pnlSaticiAvatar = new();
     private readonly LinkLabel _lnkSatici = new();
     private readonly TextBox _txtAciklama = new();
     private readonly ModernButon _btnFavori = new();
@@ -55,6 +62,7 @@ public sealed class IlanDetayForm : Form
         _oturum = oturum;
 
         Text = "MaküPazar — İlan Detayı";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(860, 600);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -80,11 +88,11 @@ public sealed class IlanDetayForm : Form
         };
 
         _picFoto.Location = new Point(24, 24);
-        _picFoto.Size = new Size(340, 320);
+        _picFoto.Size = new Size(340, 258);
         _picFoto.SizeMode = PictureBoxSizeMode.Zoom;
         _picFoto.BackColor = TemaRenkleri.GirdiArkaPlan;
         _picFoto.BorderStyle = BorderStyle.None;
-        using (var fotoYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, 340, 320), 14))
+        using (var fotoYol = YuvarlakKartPanel.YuvarlakDikdortgenYolu(new Rectangle(0, 0, 340, 258), 14))
         {
             _picFoto.Region = new Region(fotoYol);
         }
@@ -158,10 +166,30 @@ public sealed class IlanDetayForm : Form
         _lblMeta.Size = new Size(430, 44);
         _lblMeta.UseMnemonic = false;
 
+        _pnlSaticiAvatar.Location = new Point(386, 198);
+        _pnlSaticiAvatar.Size = new Size(30, 30);
+        _pnlSaticiAvatar.BackColor = Color.Transparent;
+        _pnlSaticiAvatar.Cursor = Cursors.Hand;
+        _pnlSaticiAvatar.Paint += (_, e) =>
+        {
+            if (_ilan is null) return;
+            AvatarGorunumu.DaireselAvatarCiz(
+                e.Graphics,
+                new Rectangle(1, 1, 28, 28),
+                _ilan.SaticiAdSoyad,
+                _ilan.SaticiProfilFotoYolu);
+        };
+        _pnlSaticiAvatar.Click += (_, _) =>
+        {
+            if (_ilan is null) return;
+            using var f = new SaticiProfilForm(_ilan.KullaniciId, _raporServisi, _ilanServisi, _sosyalServis);
+            f.ShowDialog(this);
+        };
+
         _lnkSatici.Font = TemaRenkleri.AltBaslikFont(10f);
         _lnkSatici.LinkColor = TemaRenkleri.Mor;
         _lnkSatici.ActiveLinkColor = Color.White;
-        _lnkSatici.Location = new Point(386, 204);
+        _lnkSatici.Location = new Point(422, 204);
         _lnkSatici.AutoSize = true;
         _lnkSatici.LinkClicked += (_, _) =>
         {
@@ -210,9 +238,49 @@ public sealed class IlanDetayForm : Form
         _btnSil.HoverRenk = Color.FromArgb(185, 28, 28);
         _btnSil.Click += async (_, _) => await SilAsync();
 
+        _btnOncekiFoto.Text = "‹";
+        _btnOncekiFoto.Size = new Size(30, 34);
+        _btnOncekiFoto.Location = new Point(32, 136);
+        _btnOncekiFoto.BackColor = Color.FromArgb(185, 15, 23, 42);
+        _btnOncekiFoto.ForeColor = Color.White;
+        _btnOncekiFoto.Font = TemaRenkleri.BaslikFont(16f);
+        _btnOncekiFoto.TextAlign = ContentAlignment.MiddleCenter;
+        _btnOncekiFoto.Cursor = Cursors.Hand;
+        _btnOncekiFoto.Visible = false;
+        _btnOncekiFoto.Click += (_, _) => AktifFotoyuGoster(_aktifFotoIndex - 1);
+
+        _btnSonrakiFoto.Text = "›";
+        _btnSonrakiFoto.Size = new Size(30, 34);
+        _btnSonrakiFoto.Location = new Point(326, 136);
+        _btnSonrakiFoto.BackColor = Color.FromArgb(185, 15, 23, 42);
+        _btnSonrakiFoto.ForeColor = Color.White;
+        _btnSonrakiFoto.Font = TemaRenkleri.BaslikFont(16f);
+        _btnSonrakiFoto.TextAlign = ContentAlignment.MiddleCenter;
+        _btnSonrakiFoto.Cursor = Cursors.Hand;
+        _btnSonrakiFoto.Visible = false;
+        _btnSonrakiFoto.Click += (_, _) => AktifFotoyuGoster(_aktifFotoIndex + 1);
+
+        _lblFotoSayac.Text = "1 / 1";
+        _lblFotoSayac.Size = new Size(56, 22);
+        _lblFotoSayac.Location = new Point(300, 250);
+        _lblFotoSayac.BackColor = Color.FromArgb(190, 15, 23, 42);
+        _lblFotoSayac.ForeColor = Color.White;
+        _lblFotoSayac.Font = TemaRenkleri.AltBaslikFont(8f);
+        _lblFotoSayac.TextAlign = ContentAlignment.MiddleCenter;
+        _lblFotoSayac.Visible = false;
+
+        _pnlFotoSeridi.Location = new Point(24, 290);
+        _pnlFotoSeridi.Size = new Size(340, 66);
+        _pnlFotoSeridi.BackColor = Color.Transparent;
+        _pnlFotoSeridi.FlowDirection = FlowDirection.LeftToRight;
+        _pnlFotoSeridi.WrapContents = false;
+        _pnlFotoSeridi.AutoScroll = true;
+        _pnlFotoSeridi.Visible = false;
+
         kart.Controls.AddRange(new Control[]
         {
-            _picFoto, _lblTurRozet, _lblBaslik, _lblFiyat, _lblMeta, _lnkSatici,
+            _btnOncekiFoto, _btnSonrakiFoto, _lblFotoSayac, _picFoto, _pnlFotoSeridi,
+            _lblTurRozet, _lblBaslik, _lblFiyat, _lblMeta, _pnlSaticiAvatar, _lnkSatici,
             _txtAciklama, _btnFavori, _btnMesaj, _btnBirincil, _btnDuzenle, _btnSil
         });
         Controls.Add(kart);
@@ -235,12 +303,26 @@ public sealed class IlanDetayForm : Form
         _lblFiyat.Text = satis ? $"{_ilan.GosterilenTutar:N2} ₺" : $"Maks. Bütçe: {_ilan.GosterilenTutar:N2} ₺";
         _lblMeta.Text = $"Kategori: {_ilan.KategoriAdi}  •  Durum: {_ilan.IlanDurumu}\nGörüntülenme: {_ilan.GoruntulenmeSayisi}  •  Yayın: {_ilan.OlusturmaTarihi:dd.MM.yyyy HH:mm}";
         _lnkSatici.Text = $"İlan Sahibi: {_ilan.SaticiAdSoyad} ({_ilan.SaticiBolum}) → Profili Gör";
+        _pnlSaticiAvatar.Invalidate();
         _txtAciklama.Text = _ilan.Aciklama;
 
-        _picFoto.Image?.Dispose();
-        _picFoto.Image = null;
-        if (!string.IsNullOrWhiteSpace(_ilan.KapakFotoYolu))
-            _picFoto.Image = GorselYukleyici.Yukle(_ilan.KapakFotoYolu, out _);
+        _fotoYollari.Clear();
+        if (_ilan.Fotograflar.Count > 0)
+        {
+            foreach (var f in _ilan.Fotograflar.OrderByDescending(x => x.KapakMi).ThenBy(x => x.FotoId))
+            {
+                if (!string.IsNullOrWhiteSpace(f.DosyaYolu))
+                    _fotoYollari.Add(f.DosyaYolu);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(_ilan.KapakFotoYolu))
+        {
+            _fotoYollari.Add(_ilan.KapakFotoYolu);
+        }
+
+        _aktifFotoIndex = 0;
+        GaleriSeridiniYenile();
+        AktifFotoyuGoster(0);
 
         _btnFavori.Text = _ilan.FavorideMi ? "💔 Favoriden Çıkar" : "❤️ Favorilere Ekle";
 
@@ -251,6 +333,77 @@ public sealed class IlanDetayForm : Form
         _btnMesaj.Visible = !kendiIlani;
         _btnBirincil.Visible = !kendiIlani && aktif;
         _btnBirincil.Text = satis ? "🛒 Satın Alma Teklifi Gönder" : "🤝 Ürün / Fiyat Teklifi Ver";
+    }
+
+    private void AktifFotoyuGoster(int indeks)
+    {
+        _picFoto.Image?.Dispose();
+        _picFoto.Image = null;
+
+        bool coklu = _fotoYollari.Count > 1;
+        _btnOncekiFoto.Visible = coklu;
+        _btnSonrakiFoto.Visible = coklu;
+        _lblFotoSayac.Visible = coklu;
+        _pnlFotoSeridi.Visible = coklu;
+
+        if (_fotoYollari.Count == 0)
+            return;
+
+        _aktifFotoIndex = (indeks % _fotoYollari.Count + _fotoYollari.Count) % _fotoYollari.Count;
+        _picFoto.Image = GorselYukleyici.Yukle(_fotoYollari[_aktifFotoIndex], out _);
+        _lblFotoSayac.Text = $"{_aktifFotoIndex + 1} / {_fotoYollari.Count}";
+
+        for (int i = 0; i < _pnlFotoSeridi.Controls.Count; i++)
+            _pnlFotoSeridi.Controls[i].Invalidate();
+    }
+
+    private void GaleriSeridiniYenile()
+    {
+        _pnlFotoSeridi.SuspendLayout();
+        var eskiler = _pnlFotoSeridi.Controls.Cast<Control>().ToList();
+        _pnlFotoSeridi.Controls.Clear();
+        foreach (var eski in eskiler)
+            eski.Dispose();
+
+        if (_fotoYollari.Count <= 1)
+        {
+            _pnlFotoSeridi.Visible = false;
+            _pnlFotoSeridi.ResumeLayout();
+            return;
+        }
+
+        for (int i = 0; i < _fotoYollari.Count; i++)
+        {
+            int idx = i;
+            var kutu = new Panel
+            {
+                Size = new Size(58, 58),
+                Margin = new Padding(0, 0, 6, 0),
+                BackColor = TemaRenkleri.GirdiArkaPlan,
+                Cursor = Cursors.Hand
+            };
+            kutu.Paint += (_, e) =>
+            {
+                bool secili = idx == _aktifFotoIndex;
+                using var kenar = new Pen(secili ? TemaRenkleri.Mor : TemaRenkleri.Kenarlik, secili ? 2.2f : 1f);
+                e.Graphics.DrawRectangle(kenar, 0, 0, kutu.Width - 1, kutu.Height - 1);
+            };
+            var pic = new PictureBox
+            {
+                Location = new Point(2, 2),
+                Size = new Size(54, 54),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = TemaRenkleri.GirdiArkaPlan,
+                Image = GorselYukleyici.KucukResimGetir(_fotoYollari[idx], 112, 112),
+                Cursor = Cursors.Hand
+            };
+            pic.Click += (_, _) => AktifFotoyuGoster(idx);
+            kutu.Click += (_, _) => AktifFotoyuGoster(idx);
+            kutu.Controls.Add(pic);
+            _pnlFotoSeridi.Controls.Add(kutu);
+        }
+
+        _pnlFotoSeridi.ResumeLayout();
     }
 
     private async Task FavoriToggleAsync()

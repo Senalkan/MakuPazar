@@ -18,6 +18,7 @@ public sealed class AnaForm : Form
     public AnaForm(MakuPazarServisleri servisler, OturumBaglami oturum)
     {
         Text = "MaküPazar — Kampüs İkinci El & İhtiyaç Platformu";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(1240, 800);
         MinimumSize = new Size(1060, 680);
         StartPosition = FormStartPosition.CenterScreen;

@@ -274,6 +274,12 @@ BEGIN
         RETURN;
     END
 
+    IF @YeniDurum = N'Tamamlandi' AND @IslemYapanId <> @AliciId
+    BEGIN
+        RAISERROR(N'Siparişi yalnızca alıcı ürünü teslim aldıktan sonra tamamlayabilir.', 16, 1);
+        RETURN;
+    END
+
     IF @YeniDurum = N'IptalEdildi' AND @Durum = N'IptalEdildi'
     BEGIN
         RAISERROR(N'Bu sipariş zaten iptal edilmiş.', 16, 1);
@@ -444,6 +450,7 @@ BEGIN
         u.KullaniciId   AS KarsiTarafId,
         u.AdSoyad       AS KarsiTarafAdSoyad,
         u.Bolum         AS KarsiTarafBolum,
+        u.ProfilFotoYolu AS KarsiTarafFotoYolu,
         MAX(m.GonderimTarihi) AS SonMesajTarihi,
         SUM(m.Okunmamis)      AS OkunmamisSayisi,
         (
@@ -455,7 +462,7 @@ BEGIN
         ) AS SonMesajIcerik
     FROM MesajTaraflari m
     INNER JOIN dbo.Kullanicilar u ON u.KullaniciId = m.KarsiTarafId
-    GROUP BY u.KullaniciId, u.AdSoyad, u.Bolum
+    GROUP BY u.KullaniciId, u.AdSoyad, u.Bolum, u.ProfilFotoYolu
     ORDER BY SonMesajTarihi DESC;
 END
 GO
@@ -478,6 +485,7 @@ BEGIN
         m.MesajId,
         m.GonderenId,
         g.AdSoyad AS GonderenAdSoyad,
+        g.ProfilFotoYolu AS GonderenFotoYolu,
         m.AliciId,
         a.AdSoyad AS AliciAdSoyad,
         m.IlanId,
@@ -530,6 +538,7 @@ BEGIN
         u.AdSoyad       AS SaticiAdSoyad,
         u.OgrenciNo     AS SaticiOgrenciNo,
         u.Bolum         AS SaticiBolum,
+        u.ProfilFotoYolu AS SaticiProfilFotoYolu,
         i.KategoriId,
         k.KategoriAdi,
         i.IlanTuru,
@@ -627,12 +636,17 @@ BEGIN
     SELECT
         d.DegerlendirmeId,
         d.SiparisId,
+        s.IlanId,
+        i.Baslik         AS IlanBaslik,
         d.DegerlendirenId,
-        u.AdSoyad AS DegerlendirenAdSoyad,
+        u.AdSoyad        AS DegerlendirenAdSoyad,
+        u.ProfilFotoYolu AS DegerlendirenFotoYolu,
         d.Puan,
         d.Yorum,
         d.OlusturmaTarihi
     FROM dbo.Degerlendirmeler d
+    INNER JOIN dbo.Siparisler s   ON s.SiparisId = d.SiparisId
+    INNER JOIN dbo.Ilanlar i      ON i.IlanId = s.IlanId
     INNER JOIN dbo.Kullanicilar u ON u.KullaniciId = d.DegerlendirenId
     WHERE d.DegerlendirilenId = @KullaniciId
     ORDER BY d.OlusturmaTarihi DESC;

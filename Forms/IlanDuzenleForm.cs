@@ -24,12 +24,16 @@ public sealed class IlanDuzenleForm : Form
     private readonly Label _lblIlanDurumu = new();
     private readonly TextBox _txtBaslik = new();
     private readonly TextBox _txtTutar = new();
+    private const int MaxFotoSayisi = 6;
+
     private readonly TextBox _txtAciklama = new();
-    private readonly PictureBox _picOnizleme = new();
+    private readonly FlowLayoutPanel _fotoSeridi = new();
+    private readonly Label _lblFotoSayisi = new();
     private readonly ModernButon _btnFotoSec = new();
     private readonly ModernButon _btnKaydet = new();
 
-    private string? _secilenFotoYolu;
+    private readonly List<string> _secilenFotoYollari = new();
+    private bool _fotograflarDegisti;
 
     public IlanDuzenleForm(
         IlanServisi ilanServisi,
@@ -43,6 +47,7 @@ public sealed class IlanDuzenleForm : Form
         _duzenlenecekIlan = duzenlenecekIlan;
 
         Text = duzenlenecekIlan is null ? "MaküPazar — Yeni İlan Oluştur" : "MaküPazar — İlanı Düzenle";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(640, 650);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -186,19 +191,30 @@ public sealed class IlanDuzenleForm : Form
         _txtAciklama.Location = new Point(24, 312);
         _txtAciklama.Size = new Size(568, 96);
 
-        // Fotograf
-        EtiketEkle(kart, "Ürün Fotoğrafı (Opsiyonel)", 24, 422);
-        _picOnizleme.Location = new Point(24, 446);
-        _picOnizleme.Size = new Size(100, 82);
-        _picOnizleme.SizeMode = PictureBoxSizeMode.Zoom;
-        _picOnizleme.BackColor = TemaRenkleri.GirdiArkaPlan;
-        _picOnizleme.BorderStyle = BorderStyle.FixedSingle;
+        // Coklu fotograf alani (en fazla 6 adet; ilki kapak olur)
+        EtiketEkle(kart, "Ürün Fotoğrafları (Opsiyonel — En fazla 6, tüm biçimler)", 24, 418);
+        _lblFotoSayisi.Text = "0 / 6 fotoğraf • İlk fotoğraf kapak olur";
+        _lblFotoSayisi.Font = TemaRenkleri.KucukFont(8f);
+        _lblFotoSayisi.ForeColor = TemaRenkleri.MetinSoluk;
+        _lblFotoSayisi.Location = new Point(410, 419);
+        _lblFotoSayisi.Size = new Size(182, 18);
+        _lblFotoSayisi.TextAlign = ContentAlignment.MiddleRight;
 
-        _btnFotoSec.Text = "Fotoğraf Seç";
-        _btnFotoSec.Size = new Size(140, 38);
-        _btnFotoSec.Location = new Point(140, 468);
+        _fotoSeridi.Location = new Point(24, 442);
+        _fotoSeridi.Size = new Size(424, 88);
+        _fotoSeridi.BackColor = TemaRenkleri.GirdiArkaPlan;
+        _fotoSeridi.BorderStyle = BorderStyle.FixedSingle;
+        _fotoSeridi.FlowDirection = FlowDirection.LeftToRight;
+        _fotoSeridi.WrapContents = false;
+        _fotoSeridi.AutoScroll = true;
+        _fotoSeridi.Padding = new Padding(6, 5, 6, 5);
+
+        _btnFotoSec.Text = "📷 Fotoğraf Ekle";
+        _btnFotoSec.Size = new Size(134, 40);
+        _btnFotoSec.Location = new Point(458, 466);
         _btnFotoSec.NormalRenk = TemaRenkleri.LacivertKoyu;
         _btnFotoSec.HoverRenk = TemaRenkleri.Mor;
+        _btnFotoSec.Font = TemaRenkleri.AltBaslikFont(9f);
         _btnFotoSec.Click += FotoSec_Click;
 
         _btnKaydet.Text = _duzenlenecekIlan is null ? "İlanı Yayınla" : "Değişiklikleri Kaydet";
@@ -210,7 +226,7 @@ public sealed class IlanDuzenleForm : Form
         {
             lblBaslik, _rbSatis, _rbIhtiyac, _cmbKategori, _lblUrunDurumu, _cmbUrunDurumu,
             _txtBaslik, _lblTutarBaslik, _txtTutar, _lblIlanDurumu, _cmbIlanDurumu,
-            _txtAciklama, _picOnizleme, _btnFotoSec, _btnKaydet
+            _txtAciklama, _lblFotoSayisi, _fotoSeridi, _btnFotoSec, _btnKaydet
         });
 
         Controls.Add(kart);
@@ -221,17 +237,21 @@ public sealed class IlanDuzenleForm : Form
             _txtAciklama.Text = _duzenlenecekIlan.Aciklama;
             _txtTutar.Text = _duzenlenecekIlan.GosterilenTutar.ToString("0.##");
             _cmbIlanDurumu.SelectedItem = _duzenlenecekIlan.IlanDurumu;
-            _secilenFotoYolu = _duzenlenecekIlan.KapakFotoYolu;
-            if (!string.IsNullOrWhiteSpace(_secilenFotoYolu))
+
+            if (_duzenlenecekIlan.Fotograflar.Count > 0)
             {
-                var mevcutFoto = GorselYukleyici.Yukle(_secilenFotoYolu, out _);
-                if (mevcutFoto is not null)
+                foreach (var f in _duzenlenecekIlan.Fotograflar.OrderByDescending(x => x.KapakMi).ThenBy(x => x.FotoId))
                 {
-                    _picOnizleme.Image?.Dispose();
-                    _picOnizleme.Image = mevcutFoto;
+                    if (!string.IsNullOrWhiteSpace(f.DosyaYolu) && _secilenFotoYollari.Count < MaxFotoSayisi)
+                        _secilenFotoYollari.Add(f.DosyaYolu);
                 }
             }
+            else if (!string.IsNullOrWhiteSpace(_duzenlenecekIlan.KapakFotoYolu))
+            {
+                _secilenFotoYollari.Add(_duzenlenecekIlan.KapakFotoYolu);
+            }
         }
+        FotoSeridiniYenile();
         IlanTuruDegisti();
     }
 
@@ -323,28 +343,163 @@ public sealed class IlanDuzenleForm : Form
 
     private void FotoSec_Click(object? sender, EventArgs e)
     {
+        int kalan = MaxFotoSayisi - _secilenFotoYollari.Count;
+        if (kalan <= 0)
+        {
+            ToastBildirim.Goster(this, "Sınır", $"Bir ilana en fazla {MaxFotoSayisi} fotoğraf ekleyebilirsiniz.", basarili: false);
+            return;
+        }
+
         using var dlg = new OpenFileDialog
         {
-            Title = "Ürün Fotoğrafı Seç",
-            Filter = $"Resim Dosyaları|{GorselYukleyici.DesteklenenUzantilar}|Tüm Dosyalar|*.*"
+            Title = "Ürün Fotoğrafları Seç (Birden fazla seçebilirsiniz)",
+            Filter = $"Resim Dosyaları|{GorselYukleyici.DesteklenenUzantilar}|Tüm Dosyalar|*.*",
+            Multiselect = true
         };
         if (dlg.ShowDialog(this) != DialogResult.OK)
             return;
 
-        var yeniFoto = GorselYukleyici.Yukle(dlg.FileName, out string? hata);
-        if (yeniFoto is null)
+        int eklenen = 0;
+        string? sonHata = null;
+        foreach (string dosya in dlg.FileNames)
+        {
+            if (_secilenFotoYollari.Count >= MaxFotoSayisi)
+                break;
+
+            if (_secilenFotoYollari.Any(x => string.Equals(x, dosya, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            using var kontrol = GorselYukleyici.Yukle(dosya, out string? hata);
+            if (kontrol is null)
+            {
+                sonHata = hata;
+                continue;
+            }
+
+            _secilenFotoYollari.Add(dosya);
+            eklenen++;
+        }
+
+        if (eklenen > 0)
+        {
+            _fotograflarDegisti = true;
+            FotoSeridiniYenile();
+        }
+
+        if (sonHata is not null)
         {
             ToastBildirim.Goster(
                 this,
-                "Fotoğraf Seçilemedi",
-                hata ?? "Bu fotoğraf açılamadı. Lütfen JPG veya PNG formatında bir görsel seçin.",
-                basarili: false);
+                eklenen > 0 ? "Kısmen Eklendi" : "Fotoğraf Seçilemedi",
+                eklenen > 0 ? $"{eklenen} fotoğraf eklendi. Bazı dosyalar açılamadı: {sonHata}" : sonHata,
+                basarili: eklenen > 0);
+        }
+    }
+
+    private void FotoSeridiniYenile()
+    {
+        _fotoSeridi.SuspendLayout();
+        var eskiler = _fotoSeridi.Controls.Cast<Control>().ToList();
+        _fotoSeridi.Controls.Clear();
+        foreach (var eski in eskiler)
+            eski.Dispose();
+
+        _lblFotoSayisi.Text = $"{_secilenFotoYollari.Count} / {MaxFotoSayisi} fotoğraf";
+        _btnFotoSec.Enabled = _secilenFotoYollari.Count < MaxFotoSayisi;
+
+        if (_secilenFotoYollari.Count == 0)
+        {
+            _fotoSeridi.Controls.Add(new Label
+            {
+                Text = "Henüz fotoğraf eklenmedi. Sağdaki butondan bir veya birden fazla görsel (JPG, PNG, WebP vb.) seçebilirsiniz.",
+                Size = new Size(406, 70),
+                ForeColor = TemaRenkleri.MetinSoluk,
+                Font = TemaRenkleri.KucukFont(8.5f),
+                TextAlign = ContentAlignment.MiddleCenter
+            });
+            _fotoSeridi.ResumeLayout();
             return;
         }
 
-        _secilenFotoYolu = dlg.FileName;
-        _picOnizleme.Image?.Dispose();
-        _picOnizleme.Image = yeniFoto;
+        for (int i = 0; i < _secilenFotoYollari.Count; i++)
+        {
+            int idx = i;
+            string yol = _secilenFotoYollari[i];
+            bool kapak = idx == 0;
+
+            var kutu = new Panel
+            {
+                Size = new Size(72, 72),
+                Margin = new Padding(0, 0, 8, 0),
+                BackColor = TemaRenkleri.KartArkaPlan,
+                Cursor = Cursors.Hand
+            };
+            kutu.Paint += (_, e) =>
+            {
+                using var kenar = new Pen(kapak ? TemaRenkleri.Basari : TemaRenkleri.Kenarlik, kapak ? 2f : 1f);
+                e.Graphics.DrawRectangle(kenar, 0, 0, kutu.Width - 1, kutu.Height - 1);
+            };
+
+            var pic = new PictureBox
+            {
+                Location = new Point(2, 2),
+                Size = new Size(68, 68),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = TemaRenkleri.GirdiArkaPlan,
+                Image = GorselYukleyici.KucukResimGetir(yol, 140, 140),
+                Cursor = Cursors.Hand
+            };
+
+            // Kapak dışındaki fotoğrafa tıklayınca onu kapak yap
+            EventHandler kapakYap = (_, _) =>
+            {
+                if (idx == 0) return;
+                string secilen = _secilenFotoYollari[idx];
+                _secilenFotoYollari.RemoveAt(idx);
+                _secilenFotoYollari.Insert(0, secilen);
+                _fotograflarDegisti = true;
+                FotoSeridiniYenile();
+            };
+            pic.Click += kapakYap;
+
+            var btnSil = new Label
+            {
+                Text = "×",
+                Size = new Size(18, 18),
+                Location = new Point(52, 2),
+                BackColor = Color.FromArgb(200, 220, 38, 38),
+                ForeColor = Color.White,
+                Font = TemaRenkleri.AltBaslikFont(8.5f),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Cursor = Cursors.Hand
+            };
+            btnSil.Click += (_, _) =>
+            {
+                _secilenFotoYollari.RemoveAt(idx);
+                _fotograflarDegisti = true;
+                FotoSeridiniYenile();
+            };
+
+            kutu.Controls.Add(btnSil);
+            if (kapak)
+            {
+                var lblKapak = new Label
+                {
+                    Text = "KAPAK",
+                    Size = new Size(68, 16),
+                    Location = new Point(2, 54),
+                    BackColor = Color.FromArgb(215, 16, 185, 129),
+                    ForeColor = Color.White,
+                    Font = TemaRenkleri.AltBaslikFont(6.75f),
+                    TextAlign = ContentAlignment.MiddleCenter
+                };
+                kutu.Controls.Add(lblKapak);
+            }
+            kutu.Controls.Add(pic);
+            _fotoSeridi.Controls.Add(kutu);
+        }
+
+        _fotoSeridi.ResumeLayout();
     }
 
     private async Task KaydetAsync()
@@ -386,7 +541,8 @@ public sealed class IlanDuzenleForm : Form
                     Fiyat = satis ? tutar : null,
                     MaksimumButce = satis ? null : tutar,
                     UrunDurumu = satis ? urunDurumu : null,
-                    FotoYolu = _secilenFotoYolu
+                    FotoYolu = _secilenFotoYollari.FirstOrDefault(),
+                    FotoYollari = new List<string>(_secilenFotoYollari)
                 });
 
                 if (!sonuc.Basarili)
@@ -397,13 +553,6 @@ public sealed class IlanDuzenleForm : Form
             }
             else
             {
-                string? yeniFotoYolu = string.Equals(
-                    _secilenFotoYolu,
-                    _duzenlenecekIlan.KapakFotoYolu,
-                    StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : _secilenFotoYolu;
-
                 var sonuc = await _ilanServisi.IlanGuncelleAsync(new IlanGuncelleIstegi
                 {
                     IlanId = _duzenlenecekIlan.IlanId,
@@ -415,7 +564,9 @@ public sealed class IlanDuzenleForm : Form
                     MaksimumButce = satis ? null : tutar,
                     UrunDurumu = satis ? urunDurumu : null,
                     IlanDurumu = _cmbIlanDurumu.SelectedItem?.ToString() ?? IlanDurumlari.Aktif,
-                    FotoYolu = yeniFotoYolu
+                    FotoYolu = _fotograflarDegisti ? _secilenFotoYollari.FirstOrDefault() : null,
+                    FotoYollari = _fotograflarDegisti ? new List<string>(_secilenFotoYollari) : new List<string>(),
+                    FotograflarGuncellendi = _fotograflarDegisti
                 });
 
                 if (!sonuc.Basarili)

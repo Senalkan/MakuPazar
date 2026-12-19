@@ -53,7 +53,10 @@ public sealed class MesajSiparisKontrolu : UserControl
     private readonly TextBox _txtMesaj = new();
     private readonly ModernButon _btnGonder = new();
     private readonly ModernButon _btnMesajlariTemizle = new();
+    private readonly ModernButon _btnSohbetiSil = new();
+    private readonly CiftTamponluPanel _pnlSohbetAvatar = new();
     private readonly ContextMenuStrip _mesajSagTikMenu = new();
+    private readonly ContextMenuStrip _kisiSagTikMenu = new();
 
     private readonly DataGridView _dgvSiparisler = new();
     private readonly ModernButon _btnOnayla = new();
@@ -73,6 +76,7 @@ public sealed class MesajSiparisKontrolu : UserControl
     private sealed class SohbetTemizlikVerisi
     {
         public Dictionary<string, DateTime> TemizlenmeTarihleri { get; set; } = new();
+        public Dictionary<string, DateTime> SilinenSohbetTarihleri { get; set; } = new();
         public HashSet<string> GizlenenMesajAnahtarlari { get; set; } = new();
     }
 
@@ -87,6 +91,8 @@ public sealed class MesajSiparisKontrolu : UserControl
     private IReadOnlyList<SohbetKisisi> _kisiler = Array.Empty<SohbetKisisi>();
     private IReadOnlyList<Siparis> _siparisler = Array.Empty<Siparis>();
     private int? _seciliKarsiTarafId;
+    private string _seciliKarsiTarafAd = string.Empty;
+    private string? _seciliKarsiTarafFotoYolu;
 
     public MesajSiparisKontrolu(
         SiparisVeMesajServisi servis,
@@ -158,16 +164,41 @@ public sealed class MesajSiparisKontrolu : UserControl
             TextAlign = ContentAlignment.MiddleLeft
         };
 
+        var mnuSohbetiSil = new ToolStripMenuItem("🗑 Sohbeti Listeden Sil");
+        mnuSohbetiSil.Click += async (_, _) => await SohbetiSilAsync();
+        var mnuKisiTemizle = new ToolStripMenuItem("🧹 Mesajları Temizle");
+        mnuKisiTemizle.Click += async (_, _) => await SohbetiTemizleAsync();
+        _kisiSagTikMenu.Items.Add(mnuSohbetiSil);
+        _kisiSagTikMenu.Items.Add(mnuKisiTemizle);
+
         _lstKisiler.Dock = DockStyle.Fill;
         _lstKisiler.BackColor = TemaRenkleri.KartArkaPlan;
         _lstKisiler.ForeColor = TemaRenkleri.MetinKoyu;
         _lstKisiler.BorderStyle = BorderStyle.None;
         _lstKisiler.Font = TemaRenkleri.GovdeFont(10f);
         _lstKisiler.DrawMode = DrawMode.OwnerDrawFixed;
-        _lstKisiler.ItemHeight = 58;
+        _lstKisiler.ItemHeight = 62;
         _lstKisiler.IntegralHeight = false;
+        _lstKisiler.ContextMenuStrip = _kisiSagTikMenu;
         _lstKisiler.DrawItem += KisileriCiz;
         _lstKisiler.SelectedIndexChanged += async (_, _) => await KisiSecildiAsync();
+        _lstKisiler.MouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                int idx = _lstKisiler.IndexFromPoint(e.Location);
+                if (idx >= 0 && idx < _lstKisiler.Items.Count)
+                    _lstKisiler.SelectedIndex = idx;
+            }
+        };
+        _lstKisiler.KeyDown += async (_, e) =>
+        {
+            if (e.KeyCode == Keys.Delete && _lstKisiler.SelectedIndex >= 0)
+            {
+                e.SuppressKeyPress = true;
+                await SohbetiSilAsync();
+            }
+        };
 
         _kisilerBos.Dock = DockStyle.Fill;
         _kisilerBos.Visible = false;
@@ -180,12 +211,12 @@ public sealed class MesajSiparisKontrolu : UserControl
         solKart.Controls.Add(kisiListeAlani);
         solKart.Controls.Add(lblKisilerBaslik);
 
-        // --- SAĞ ÜST: Seçili Sohbet Başlığı + Mesajları Temizle Butonu ---
+        // --- SAĞ ÜST: Seçili Sohbet Avatarı + Başlığı + Temizle / Sil Butonları ---
         var sohbetUstBar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 44,
-            Padding = new Padding(8, 4, 6, 6),
+            Height = 48,
+            Padding = new Padding(8, 5, 6, 7),
             BackColor = TemaRenkleri.KartArkaPlan
         };
         sohbetUstBar.Paint += (_, e) =>
@@ -194,24 +225,53 @@ public sealed class MesajSiparisKontrolu : UserControl
             e.Graphics.DrawLine(cizgi, 6, sohbetUstBar.Height - 1, sohbetUstBar.Width - 6, sohbetUstBar.Height - 1);
         };
 
+        _pnlSohbetAvatar.Dock = DockStyle.Left;
+        _pnlSohbetAvatar.Width = 42;
+        _pnlSohbetAvatar.BackColor = Color.Transparent;
+        _pnlSohbetAvatar.Visible = false;
+        _pnlSohbetAvatar.Paint += (_, e) =>
+        {
+            if (!_seciliKarsiTarafId.HasValue) return;
+            AvatarGorunumu.DaireselAvatarCiz(
+                e.Graphics,
+                new Rectangle(2, Math.Max(0, (_pnlSohbetAvatar.Height - 34) / 2), 34, 34),
+                _seciliKarsiTarafAd,
+                _seciliKarsiTarafFotoYolu);
+        };
+
         _lblSohbetBaslik.Text = "Sohbet seçilmedi";
         _lblSohbetBaslik.Dock = DockStyle.Fill;
         _lblSohbetBaslik.ForeColor = TemaRenkleri.MetinKoyu;
         _lblSohbetBaslik.Font = TemaRenkleri.AltBaslikFont(10.5f);
         _lblSohbetBaslik.TextAlign = ContentAlignment.MiddleLeft;
         _lblSohbetBaslik.AutoEllipsis = true;
+        _lblSohbetBaslik.Padding = new Padding(4, 0, 0, 0);
+
+        var sohbetButonBosluk = new Panel { Dock = DockStyle.Right, Width = 6, BackColor = Color.Transparent };
 
         _btnMesajlariTemizle.Text = "🧹 Mesajları Temizle";
-        _btnMesajlariTemizle.Size = new Size(156, 32);
+        _btnMesajlariTemizle.Size = new Size(148, 32);
         _btnMesajlariTemizle.Dock = DockStyle.Right;
-        _btnMesajlariTemizle.Font = TemaRenkleri.AltBaslikFont(8.75f);
+        _btnMesajlariTemizle.Font = TemaRenkleri.AltBaslikFont(8.5f);
         _btnMesajlariTemizle.NormalRenk = TemaRenkleri.LacivertKoyu;
-        _btnMesajlariTemizle.HoverRenk = TemaRenkleri.Hata;
+        _btnMesajlariTemizle.HoverRenk = TemaRenkleri.Uyari;
         _btnMesajlariTemizle.Visible = false;
         _btnMesajlariTemizle.Click += async (_, _) => await SohbetiTemizleAsync();
 
+        _btnSohbetiSil.Text = "🗑 Sohbeti Sil";
+        _btnSohbetiSil.Size = new Size(118, 32);
+        _btnSohbetiSil.Dock = DockStyle.Right;
+        _btnSohbetiSil.Font = TemaRenkleri.AltBaslikFont(8.5f);
+        _btnSohbetiSil.NormalRenk = TemaRenkleri.LacivertKoyu;
+        _btnSohbetiSil.HoverRenk = TemaRenkleri.Hata;
+        _btnSohbetiSil.Visible = false;
+        _btnSohbetiSil.Click += async (_, _) => await SohbetiSilAsync();
+
         sohbetUstBar.Controls.Add(_lblSohbetBaslik);
+        sohbetUstBar.Controls.Add(_pnlSohbetAvatar);
         sohbetUstBar.Controls.Add(_btnMesajlariTemizle);
+        sohbetUstBar.Controls.Add(sohbetButonBosluk);
+        sohbetUstBar.Controls.Add(_btnSohbetiSil);
 
         // --- SAĞ: Mesaj Listesi + Sağ Tık Temizleme Menüsü ---
         var mnuSeciliSil = new ToolStripMenuItem("🗑 Seçili Mesajı Kutudan Kaldır");
@@ -397,29 +457,14 @@ public sealed class MesajSiparisKontrolu : UserControl
             }
         }
 
-        int cap = 32;
+        int cap = 38;
         var avatar = new Rectangle(alan.Left + 6, alan.Top + (alan.Height - cap) / 2, cap, cap);
-
-        using (var avatarFirca = new SolidBrush(Color.FromArgb(secili ? 80 : 42, NeonCizim.Mor)))
-        {
-            g.FillEllipse(avatarFirca, avatar);
-        }
-
-        using (var avatarKalem = new Pen(Color.FromArgb(secili ? 160 : 80, NeonCizim.Camgobegi), 1f))
-        {
-            g.DrawEllipse(avatarKalem, avatar);
-        }
-
-        using (var avatarFont = TemaRenkleri.AltBaslikFont(9f))
-        {
-            TextRenderer.DrawText(
-                g,
-                BasHarfler(kisi.KarsiTarafAdSoyad),
-                avatarFont,
-                avatar,
-                TemaRenkleri.MetinKoyu,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
+        AvatarGorunumu.DaireselAvatarCiz(
+            g,
+            avatar,
+            kisi.KarsiTarafAdSoyad,
+            kisi.KarsiTarafFotoYolu,
+            secili ? TemaRenkleri.Mor : Color.FromArgb(110, NeonCizim.Camgobegi));
 
         int metinSol = avatar.Right + 10;
         string kisaTarih = KisaTarihMetni(kisi.SonMesajTarihi);
@@ -520,11 +565,27 @@ public sealed class MesajSiparisKontrolu : UserControl
         bool benimMesajim = _oturum.AktifKullanici is not null &&
                             m.GonderenId == _oturum.AktifKullanici.KullaniciId;
 
-        int kullanilabilirGenislik = Math.Max(140, e.Bounds.Width - 20);
-        int balonGenislik = Math.Max(220, Math.Min(560, (int)(kullanilabilirGenislik * 0.78)));
+        int avatarCap = 28;
+        int avatarBosluk = 36;
+        int kullanilabilirGenislik = Math.Max(140, e.Bounds.Width - 20 - avatarBosluk);
+        int balonGenislik = Math.Max(200, Math.Min(540, (int)(kullanilabilirGenislik * 0.78)));
         int balonX = benimMesajim
-            ? Math.Max(e.Bounds.X + 8, e.Bounds.Right - balonGenislik - 12)
-            : e.Bounds.X + 10;
+            ? Math.Max(e.Bounds.X + 8, e.Bounds.Right - balonGenislik - 10 - avatarBosluk)
+            : e.Bounds.X + 10 + avatarBosluk;
+
+        var avatarRect = benimMesajim
+            ? new Rectangle(e.Bounds.Right - avatarCap - 10, e.Bounds.Y + (e.Bounds.Height - avatarCap) / 2, avatarCap, avatarCap)
+            : new Rectangle(e.Bounds.X + 10, e.Bounds.Y + (e.Bounds.Height - avatarCap) / 2, avatarCap, avatarCap);
+
+        string? avatarYol = benimMesajim
+            ? _oturum.AktifKullanici?.ProfilFotoYolu
+            : (m.GonderenFotoYolu ?? _seciliKarsiTarafFotoYolu);
+        AvatarGorunumu.DaireselAvatarCiz(
+            g,
+            avatarRect,
+            benimMesajim ? (_oturum.AktifKullanici?.AdSoyad ?? "Sen") : m.GonderenAdSoyad,
+            avatarYol,
+            benimMesajim ? TemaRenkleri.Mor : TemaRenkleri.VurguIkincil);
 
         var balonRect = new Rectangle(balonX, e.Bounds.Y + 4, balonGenislik, Math.Max(28, e.Bounds.Height - 8));
 
@@ -617,10 +678,15 @@ public sealed class MesajSiparisKontrolu : UserControl
 
         var kisi = _kisiler[idx];
         _seciliKarsiTarafId = kisi.KarsiTarafId;
+        _seciliKarsiTarafAd = kisi.KarsiTarafAdSoyad;
+        _seciliKarsiTarafFotoYolu = kisi.KarsiTarafFotoYolu;
         _kisilerBos.Visible = false;
         _mesajBos.Visible = false;
         _lstMesajlar.Visible = true;
-        _lblSohbetBaslik.Text = $"💬 {kisi.KarsiTarafAdSoyad}  •  {kisi.KarsiTarafBolum}";
+        _pnlSohbetAvatar.Visible = true;
+        _pnlSohbetAvatar.Invalidate();
+        _btnSohbetiSil.Visible = true;
+        _lblSohbetBaslik.Text = $"{kisi.KarsiTarafAdSoyad}  •  {kisi.KarsiTarafBolum}";
         await MesajlariYukleAsync(kisi.KarsiTarafId);
     }
 
@@ -699,6 +765,55 @@ public sealed class MesajSiparisKontrolu : UserControl
         await MesajlariYukleAsync(_seciliKarsiTarafId.Value);
         _lstKisiler.Invalidate();
         ToastBildirim.Goster(this, "Mesajlar Temizlendi", "Sohbet kutusu temizlendi.");
+    }
+
+    private async Task SohbetiSilAsync()
+    {
+        if (_oturum.AktifKullanici is null)
+            return;
+
+        int idx = _lstKisiler.SelectedIndex;
+        SohbetKisisi? kisi = null;
+        if (idx >= 0 && idx < _kisiler.Count)
+            kisi = _kisiler[idx];
+        else if (_seciliKarsiTarafId.HasValue)
+            kisi = _kisiler.FirstOrDefault(k => k.KarsiTarafId == _seciliKarsiTarafId.Value);
+
+        if (kisi is null)
+            return;
+
+        var onay = MessageBox.Show(
+            this,
+            $"'{kisi.KarsiTarafAdSoyad}' ile olan sohbeti sol listeden silmek istiyor musunuz?\n(Yeni bir mesaj gelirse sohbet tekrar görünür.)",
+            "Sohbeti Sil",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+
+        if (onay != DialogResult.Yes)
+            return;
+
+        DateTime sonTarih = kisi.SonMesajTarihi > DateTime.Now ? kisi.SonMesajTarihi : DateTime.Now;
+        var temizlik = TemizlikVerisiYukle();
+        string anahtar = $"{_oturum.AktifKullanici.KullaniciId}:{kisi.KarsiTarafId}";
+        temizlik.SilinenSohbetTarihleri[anahtar] = sonTarih;
+        temizlik.TemizlenmeTarihleri[anahtar] = sonTarih;
+        TemizlikVerisiKaydet(temizlik);
+
+        _seciliKarsiTarafId = null;
+        _seciliKarsiTarafAd = string.Empty;
+        _seciliKarsiTarafFotoYolu = null;
+        _lstMesajlar.Items.Clear();
+        _lblSohbetBaslik.Text = "Sohbet seçilmedi";
+        _pnlSohbetAvatar.Visible = false;
+        _btnMesajlariTemizle.Visible = false;
+        _btnSohbetiSil.Visible = false;
+        _mesajBos.Baslik = "Henüz mesaj yok";
+        _mesajBos.AltBaslik = "Soldan bir öğrenci seçerek yazışmaya başlayın.";
+        _mesajBos.Visible = true;
+        _mesajBos.BringToFront();
+
+        await YenileAsync();
+        ToastBildirim.Goster(this, "Sohbet Silindi", $"'{kisi.KarsiTarafAdSoyad}' sohbet listesinden kaldırıldı.");
     }
 
     private async Task SeciliMesajiGizleAsync()
@@ -852,8 +967,8 @@ public sealed class MesajSiparisKontrolu : UserControl
 
         _btnOnayla.Visible = beklemede && !benOnayladim;
         _btnOnayla.Text = alici ? "✔ Alıcı Onayı Ver" : "✔ Satıcı Onayı Ver";
-        _btnTamamla.Visible = onaylandi;
-        _btnTamamla.Text = alici ? "✔ Teslim Aldım" : "✔ Teslim Edildi";
+        _btnTamamla.Visible = onaylandi && alici;
+        _btnTamamla.Text = "✔ Teslim Aldım";
         _btnPuanla.Visible = tamamlandi && alici && !siparis.DegerlendirildiMi;
         _btnIptal.Visible = beklemede || onaylandi;
 
@@ -873,9 +988,11 @@ public sealed class MesajSiparisKontrolu : UserControl
             return;
         }
 
-        if (siparis.KarsilikliOnaylandiMi)
+        if (siparis.KarsilikliOnaylandiMi || onaylandi)
         {
-            _lblSiparisBilgi.Text = "Karşılıklı onay tamamlandı. Ürün teslim edildikten sonra alıcı 'Teslim Aldım' diyerek satışı tamamlar.";
+            _lblSiparisBilgi.Text = alici
+                ? "Sipariş karşılıklı onaylandı. Ürünü elden teslim aldıktan sonra 'Teslim Aldım' butonuna basarak satışı tamamlayın."
+                : "Sipariş karşılıklı onaylandı. Ürünü alıcıya elden teslim edin; alıcı 'Teslim Aldım' onayı verdiğinde satış tamamlanır.";
             return;
         }
 
@@ -888,16 +1005,22 @@ public sealed class MesajSiparisKontrolu : UserControl
                     : 15;
                 _lblSiparisBilgi.Text = $"Alıcı siparişi onayladı. Onaylamazsanız {kalanGun} gün sonra sipariş otomatik onaylanır.";
             }
+            else if (siparis.SaticiOnayladiMi)
+            {
+                _lblSiparisBilgi.Text = "Satıcı onayınız kaydedildi. Alıcının onayı bekleniyor.";
+            }
             else
             {
-                _lblSiparisBilgi.Text = "Alıcı henüz onay vermedi. Alıcı onayladıktan sonra siz de onaylayabilirsiniz.";
+                _lblSiparisBilgi.Text = "Alıcı henüz onay vermedi. Onay verdiğinizde alıcının da onaylaması beklenecektir.";
             }
             return;
         }
 
         _lblSiparisBilgi.Text = siparis.AliciOnayladiMi
-            ? "Onayınız kaydedildi. Satıcının onayı bekleniyor."
-            : "Satıcı onayı bekleniyor. Siz de siparişi onaylayabilirsiniz.";
+            ? "Alıcı onayınız kaydedildi. Satıcının onayı bekleniyor."
+            : siparis.SaticiOnayladiMi
+                ? "Satıcı siparişi onayladı. Siz de 'Alıcı Onayı Ver' dediğinizde sipariş onaylanır."
+                : "Sipariş beklemede. Satışın onaylanması için alıcı ve satıcı karşılıklı onay vermelidir.";
     }
 
     private static string OnayDurumuMetni(Siparis siparis)
@@ -918,7 +1041,17 @@ public sealed class MesajSiparisKontrolu : UserControl
 
         if (_bolum == MesajSiparisBolumu.Mesajlar)
         {
-            _kisiler = await _servis.SohbetKisileriniGetirAsync(id);
+            var tumKisiler = await _servis.SohbetKisileriniGetirAsync(id);
+            var temizlik = TemizlikVerisiYukle();
+            _kisiler = tumKisiler
+                .Where(k =>
+                {
+                    string anahtar = $"{id}:{k.KarsiTarafId}";
+                    return !(temizlik.SilinenSohbetTarihleri.TryGetValue(anahtar, out var silTarih)
+                             && k.SonMesajTarihi <= silTarih);
+                })
+                .ToList();
+
             _lstKisiler.Items.Clear();
             foreach (var k in _kisiler)
             {
@@ -933,6 +1066,30 @@ public sealed class MesajSiparisKontrolu : UserControl
             else
             {
                 _kisilerBos.BringToFront();
+            }
+
+            if (_seciliKarsiTarafId.HasValue)
+            {
+                var aktifKisi = _kisiler.FirstOrDefault(k => k.KarsiTarafId == _seciliKarsiTarafId.Value);
+                if (aktifKisi is null)
+                {
+                    _seciliKarsiTarafId = null;
+                    _seciliKarsiTarafAd = string.Empty;
+                    _seciliKarsiTarafFotoYolu = null;
+                    _lstMesajlar.Items.Clear();
+                    _lblSohbetBaslik.Text = "Sohbet seçilmedi";
+                    _pnlSohbetAvatar.Visible = false;
+                    _btnMesajlariTemizle.Visible = false;
+                    _btnSohbetiSil.Visible = false;
+                    _mesajBos.Visible = true;
+                    _mesajBos.BringToFront();
+                }
+                else
+                {
+                    _seciliKarsiTarafAd = aktifKisi.KarsiTarafAdSoyad;
+                    _seciliKarsiTarafFotoYolu = aktifKisi.KarsiTarafFotoYolu;
+                    _pnlSohbetAvatar.Invalidate();
+                }
             }
             return;
         }

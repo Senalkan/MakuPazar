@@ -67,6 +67,7 @@ public sealed class Ilan
     public string SaticiAdSoyad { get; set; } = string.Empty;
     public string? SaticiOgrenciNo { get; set; }
     public string SaticiBolum { get; set; } = string.Empty;
+    public string? SaticiProfilFotoYolu { get; set; }
     public int KategoriId { get; set; }
     public string KategoriAdi { get; set; } = string.Empty;
     public string IlanTuru { get; set; } = IlanTurleri.Satis;
@@ -81,6 +82,7 @@ public sealed class Ilan
     public DateTime OlusturmaTarihi { get; set; }
     public DateTime? GuncellemeTarihi { get; set; }
     public string? KapakFotoYolu { get; set; }
+    public int FotoSayisi { get; set; }
     public bool FavorideMi { get; set; }
 
     // İlişkisel gezinim (navigation) özellikleri — Class Diagram (.cd) üzerindeki bağlantı oklarını da üretir
@@ -135,6 +137,7 @@ public sealed class IlanOlusturIstegi
     public decimal? MaksimumButce { get; set; }
     public string? UrunDurumu { get; set; }
     public string? FotoYolu { get; set; }
+    public List<string> FotoYollari { get; set; } = new();
 }
 
 /// <summary>
@@ -153,4 +156,6 @@ public sealed class IlanGuncelleIstegi
     public string? UrunDurumu { get; set; }
     public string IlanDurumu { get; set; } = IlanDurumlari.Aktif;
     public string? FotoYolu { get; set; }
+    public List<string> FotoYollari { get; set; } = new();
+    public bool FotograflarGuncellendi { get; set; }
 }

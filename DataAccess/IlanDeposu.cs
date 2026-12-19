@@ -51,6 +51,10 @@ public sealed class IlanDeposu
             var cikti = new SqlParameter("@YeniIlanId", SqlDbType.Int) { Direction = ParameterDirection.Output };
             komut.Parameters.Add(cikti);
 
+            var ekFotolar = istek.FotoYollari.Skip(1).Where(y => !string.IsNullOrWhiteSpace(y)).ToList();
+            komut.Parameters.Add("@EkFotoYollari", SqlDbType.NVarChar, -1).Value =
+                ekFotolar.Count > 0 ? string.Join("|", ekFotolar) : DBNull.Value;
+
             await komut.ExecuteNonQueryAsync(iptal);
             return Convert.ToInt32(cikti.Value);
         }, iptal);
@@ -84,6 +88,10 @@ public sealed class IlanDeposu
             komut.Parameters.Add("@UrunDurumu", SqlDbType.NVarChar, 20).Value = (object?)istek.UrunDurumu ?? DBNull.Value;
             komut.Parameters.Add("@IlanDurumu", SqlDbType.NVarChar, 20).Value = istek.IlanDurumu;
             komut.Parameters.Add("@FotoYolu", SqlDbType.NVarChar, 500).Value = (object?)istek.FotoYolu ?? DBNull.Value;
+            var ekFotolar = istek.FotoYollari.Skip(1).Where(y => !string.IsNullOrWhiteSpace(y)).ToList();
+            komut.Parameters.Add("@EkFotoYollari", SqlDbType.NVarChar, -1).Value =
+                ekFotolar.Count > 0 ? string.Join("|", ekFotolar) : DBNull.Value;
+            komut.Parameters.Add("@FotograflariDegistir", SqlDbType.Bit).Value = istek.FotograflarGuncellendi;
 
             await komut.ExecuteNonQueryAsync(iptal);
             return true;
@@ -217,6 +225,7 @@ public sealed class IlanDeposu
             // IsDBNull(...): Sütun SQL'de NULL ise hata vermemesi için önce kontrol edilir (? null : r.GetString(...))
             SaticiOgrenciNo = r.IsDBNull(r.GetOrdinal("SaticiOgrenciNo")) ? null : r.GetString(r.GetOrdinal("SaticiOgrenciNo")),
             SaticiBolum = r.GetString(r.GetOrdinal("SaticiBolum")),
+            SaticiProfilFotoYolu = SutunDegeriOku(r, "SaticiProfilFotoYolu"),
             KategoriId = r.GetInt32(r.GetOrdinal("KategoriId")),
             KategoriAdi = r.GetString(r.GetOrdinal("KategoriAdi")),
             IlanTuru = r.GetString(r.GetOrdinal("IlanTuru")),
@@ -230,7 +239,28 @@ public sealed class IlanDeposu
             OlusturmaTarihi = r.GetDateTime(r.GetOrdinal("OlusturmaTarihi")),
             GuncellemeTarihi = r.IsDBNull(r.GetOrdinal("GuncellemeTarihi")) ? null : r.GetDateTime(r.GetOrdinal("GuncellemeTarihi")),
             KapakFotoYolu = r.IsDBNull(r.GetOrdinal("KapakFotoYolu")) ? null : r.GetString(r.GetOrdinal("KapakFotoYolu")),
+            FotoSayisi = SutunIntOku(r, "FotoSayisi"),
             FavorideMi = r.GetBoolean(r.GetOrdinal("FavorideMi"))
         };
+    }
+
+    private static string? SutunDegeriOku(SqlDataReader r, string sutunAdi)
+    {
+        for (int i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), sutunAdi, StringComparison.OrdinalIgnoreCase))
+                return r.IsDBNull(i) ? null : r.GetString(i);
+        }
+        return null;
+    }
+
+    private static int SutunIntOku(SqlDataReader r, string sutunAdi)
+    {
+        for (int i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), sutunAdi, StringComparison.OrdinalIgnoreCase))
+                return r.IsDBNull(i) ? 0 : r.GetInt32(i);
+        }
+        return 0;
     }
 }

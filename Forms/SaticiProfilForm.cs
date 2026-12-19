@@ -15,6 +15,7 @@ public sealed class SaticiProfilForm : Form
     private readonly IlanServisi _ilanServisi;
     private readonly SiparisVeMesajServisi _sosyalServis;
 
+    private readonly AvatarGorunumu _avatar = new();
     private readonly Label _lblAd = new();
     private readonly Label _lblBilgi = new();
     private readonly Label _lblOzet = new();
@@ -34,6 +35,7 @@ public sealed class SaticiProfilForm : Form
         _sosyalServis = sosyalServis;
 
         Text = "MaküPazar — Öğrenci Profili";
+        MarkaLogosu.PencereIkonuUygula(this);
         Size = new Size(920, 650);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = TemaRenkleri.ArkaPlan;
@@ -57,24 +59,29 @@ public sealed class SaticiProfilForm : Form
             KenarlikRengi = TemaRenkleri.Kenarlik
         };
 
+        _avatar.Size = new Size(92, 92);
+        _avatar.Location = new Point(20, 18);
+        _avatar.HalkaGoster = false;
+        _avatar.Cursor = Cursors.Default;
+
         _lblAd.Font = TemaRenkleri.BaslikFont(16f);
         _lblAd.ForeColor = TemaRenkleri.MetinKoyu;
-        _lblAd.Location = new Point(24, 18);
+        _lblAd.Location = new Point(128, 18);
         _lblAd.AutoSize = true;
 
         _lblBilgi.Font = TemaRenkleri.GovdeFont(10f);
         _lblBilgi.ForeColor = TemaRenkleri.MetinSoluk;
-        _lblBilgi.Location = new Point(24, 52);
+        _lblBilgi.Location = new Point(128, 52);
         _lblBilgi.AutoSize = true;
 
         _lblOzet.Font = TemaRenkleri.AltBaslikFont(10.5f);
         _lblOzet.ForeColor = TemaRenkleri.Mor;
         _lblOzet.BackColor = TemaRenkleri.AcikMor;
         _lblOzet.Padding = new Padding(12, 6, 12, 6);
-        _lblOzet.Location = new Point(24, 82);
+        _lblOzet.Location = new Point(128, 82);
         _lblOzet.AutoSize = true;
 
-        ustKart.Controls.AddRange(new Control[] { _lblAd, _lblBilgi, _lblOzet });
+        ustKart.Controls.AddRange(new Control[] { _avatar, _lblAd, _lblBilgi, _lblOzet });
 
         var sekmeler = new SekmeKontrolu
         {
@@ -105,6 +112,8 @@ public sealed class SaticiProfilForm : Form
         var ozet = await _raporServisi.SaticiProfilOzetiGetirAsync(_kullaniciId);
         if (ozet is not null)
         {
+            _avatar.AdSoyad = ozet.AdSoyad;
+            _avatar.FotoYolu = ozet.ProfilFotoYolu;
             _lblAd.Text = ozet.AdSoyad;
             _lblBilgi.Text = $"{ozet.Universite} • {ozet.Bolum} • Öğrenci No: {ozet.OgrenciNo ?? "-"}";
             _lblOzet.Text = $"Tamamlanan Satış: {ozet.TamamlananSatisSayisi}   |   Ortalama Puan: {ozet.OrtalamaPuan:0.0} / 5 ({ozet.DegerlendirmeSayisi} değerlendirme)";
@@ -138,9 +147,10 @@ public sealed class SaticiProfilForm : Form
         var degerlendirmeler = await _sosyalServis.KullaniciDegerlendirmeleriniGetirAsync(_kullaniciId);
         _dgvDegerlendirmeler.DataSource = degerlendirmeler.Select(d => new
         {
+            SatılanÜrün = string.IsNullOrWhiteSpace(d.IlanBaslik) ? "—" : d.IlanBaslik,
             Değerlendiren = d.DegerlendirenAdSoyad,
-            Puan = $"{d.Puan} / 5",
-            Yorum = d.Yorum ?? "-",
+            Puan = $"{new string('★', Math.Clamp((int)d.Puan, 0, 5))}{new string('☆', 5 - Math.Clamp((int)d.Puan, 0, 5))}  ({d.Puan}/5)",
+            Yorum = string.IsNullOrWhiteSpace(d.Yorum) ? "—" : d.Yorum,
             Tarih = d.OlusturmaTarihi.ToString("dd.MM.yyyy")
         }).ToList();
     }
