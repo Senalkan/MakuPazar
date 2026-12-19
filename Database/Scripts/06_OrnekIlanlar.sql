@@ -45,6 +45,8 @@ DECLARE @KatOyun       INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE
 DECLARE @KatMuzik      INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE KategoriAdi = N'Müzik & Hobi');
 DECLARE @KatSpor       INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE KategoriAdi = N'Spor & Outdoor');
 DECLARE @KatKirtasiye  INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE KategoriAdi = N'Kırtasiye & Ofis');
+DECLARE @KatGiyim      INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE KategoriAdi = N'Giyim & Aksesuar');
+DECLARE @KatDiger      INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE KategoriAdi = N'Diğer');
 
 -- Fallback: eksik kategori varsa ilk aktif kategoriye düş
 DECLARE @VarsayilanKat INT = (SELECT TOP 1 KategoriId FROM dbo.Kategoriler WHERE AktifMi = 1 ORDER BY KategoriId);
@@ -57,6 +59,8 @@ SET @KatOyun       = COALESCE(@KatOyun,       @VarsayilanKat);
 SET @KatMuzik      = COALESCE(@KatMuzik,      @VarsayilanKat);
 SET @KatSpor       = COALESCE(@KatSpor,       @VarsayilanKat);
 SET @KatKirtasiye  = COALESCE(@KatKirtasiye,  @VarsayilanKat);
+SET @KatGiyim      = COALESCE(@KatGiyim,      @VarsayilanKat);
+SET @KatDiger      = COALESCE(@KatDiger,      @VarsayilanKat);
 
 -- ============================================================================
 -- 2. Örnek SATILIK İlanları (8 Adet)
@@ -116,6 +120,34 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Ilanlar WHERE Baslik = N'Casio fx-991EX ClassWi
             N'Casio fx-991EX ClassWiz Bilimsel Hesap Makinesi',
             N'Mühendislik ve sayısal sınavlarda çok kullanışlı, matris/integral hesaplıyor. Sürgülü koruma kapağıyla birlikte tertemiz.',
             550.00, NULL, N'YeniGibi', N'Aktif', 97, DATEADD(DAY, -1, SYSDATETIME()));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Ilanlar WHERE Baslik = N'The North Face Siyah Kapüşonlu Sweatshirt (M Beden)')
+    INSERT INTO dbo.Ilanlar (KullaniciId, KategoriId, IlanTuru, Baslik, Aciklama, Fiyat, MaksimumButce, UrunDurumu, IlanDurumu, GoruntulenmeSayisi, OlusturmaTarihi)
+    VALUES (@ZeynepId, @KatGiyim, N'SATIS',
+            N'The North Face Siyah Kapüşonlu Sweatshirt (M Beden)',
+            N'Sadece bir sezon giyildi, tüylenme veya solma yok. Burdur kışında kampüste çok sıcak tutuyor. İstiklal Yerleşkesi veya merkezde elden teslim.',
+            1150.00, NULL, N'YeniGibi', N'Aktif', 54, DATEADD(HOUR, -12, SYSDATETIME()));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Ilanlar WHERE Baslik = N'Herschel Su Geçirmez Laptop Bölmeli Kampüs Sırt Çantası')
+    INSERT INTO dbo.Ilanlar (KullaniciId, KategoriId, IlanTuru, Baslik, Aciklama, Fiyat, MaksimumButce, UrunDurumu, IlanDurumu, GoruntulenmeSayisi, OlusturmaTarihi)
+    VALUES (@MehmetId, @KatGiyim, N'SATIS',
+            N'Herschel Su Geçirmez Laptop Bölmeli Kampüs Sırt Çantası',
+            N'15.6 inç laptop bölmeli, fermuarları ve askıları sapasağlam. Kütüphane ve derslere giderken çok kullanışlı. Temiz durumda, deneyerek alabilirsiniz.',
+            950.00, NULL, N'Iyi', N'Aktif', 68, DATEADD(DAY, -2, SYSDATETIME()));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Ilanlar WHERE Baslik = N'Stanley 470 ml Paslanmaz Çelik Kahve Termosu (Siyah)')
+    INSERT INTO dbo.Ilanlar (KullaniciId, KategoriId, IlanTuru, Baslik, Aciklama, Fiyat, MaksimumButce, UrunDurumu, IlanDurumu, GoruntulenmeSayisi, OlusturmaTarihi)
+    VALUES (@AyseId, @KatDiger, N'SATIS',
+            N'Stanley 470 ml Paslanmaz Çelik Kahve Termosu (Siyah)',
+            N'Sızdırmaz kapaklı, sabah derslerinde kahveyi 6 saat sıcak tutuyor. Kutusuz ama darbesiz ve tertemiz. İİBF veya kütüphane önünde elden teslim.',
+            850.00, NULL, N'YeniGibi', N'Aktif', 73, DATEADD(HOUR, -6, SYSDATETIME()));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Ilanlar WHERE Baslik = N'Orta Boy Tekerlekli Sert Kabuk Seyahat Valizi')
+    INSERT INTO dbo.Ilanlar (KullaniciId, KategoriId, IlanTuru, Baslik, Aciklama, Fiyat, MaksimumButce, UrunDurumu, IlanDurumu, GoruntulenmeSayisi, OlusturmaTarihi)
+    VALUES (@EmreId, @KatDiger, N'SATIS',
+            N'Orta Boy Tekerlekli Sert Kabuk Seyahat Valizi',
+            N'Tekerlekleri 360 derece döner, çekçek kolu ve şifreli kilidi sorunsuz çalışıyor. Sadece birkaç kez memleket yolculuğunda kullanıldı, içi tertemiz.',
+            1350.00, NULL, N'Iyi', N'Aktif', 41, DATEADD(DAY, -3, SYSDATETIME()));
 
 -- ============================================================================
 -- 3. Örnek İHTİYAÇ / ARANAN İlanları (4 Adet)

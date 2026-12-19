@@ -32,8 +32,18 @@ public sealed class IlanDeposu
             komut.Parameters.Add("@IlanTuru", SqlDbType.NVarChar, 20).Value = istek.IlanTuru;
             komut.Parameters.Add("@Baslik", SqlDbType.NVarChar, 150).Value = istek.Baslik;
             komut.Parameters.Add("@Aciklama", SqlDbType.NVarChar, 2000).Value = istek.Aciklama;
-            komut.Parameters.Add("@Fiyat", SqlDbType.Decimal).Value = (object?)istek.Fiyat ?? DBNull.Value;
-            komut.Parameters.Add("@MaksimumButce", SqlDbType.Decimal).Value = (object?)istek.MaksimumButce ?? DBNull.Value;
+            komut.Parameters.Add(new SqlParameter("@Fiyat", SqlDbType.Decimal)
+            {
+                Precision = 12,
+                Scale = 2,
+                Value = (object?)istek.Fiyat ?? DBNull.Value
+            });
+            komut.Parameters.Add(new SqlParameter("@MaksimumButce", SqlDbType.Decimal)
+            {
+                Precision = 12,
+                Scale = 2,
+                Value = (object?)istek.MaksimumButce ?? DBNull.Value
+            });
             komut.Parameters.Add("@UrunDurumu", SqlDbType.NVarChar, 20).Value = (object?)istek.UrunDurumu ?? DBNull.Value;
             komut.Parameters.Add("@FotoYolu", SqlDbType.NVarChar, 500).Value = (object?)istek.FotoYolu ?? DBNull.Value;
 
@@ -59,8 +69,18 @@ public sealed class IlanDeposu
             komut.Parameters.Add("@KategoriId", SqlDbType.Int).Value = istek.KategoriId;
             komut.Parameters.Add("@Baslik", SqlDbType.NVarChar, 150).Value = istek.Baslik;
             komut.Parameters.Add("@Aciklama", SqlDbType.NVarChar, 2000).Value = istek.Aciklama;
-            komut.Parameters.Add("@Fiyat", SqlDbType.Decimal).Value = (object?)istek.Fiyat ?? DBNull.Value;
-            komut.Parameters.Add("@MaksimumButce", SqlDbType.Decimal).Value = (object?)istek.MaksimumButce ?? DBNull.Value;
+            komut.Parameters.Add(new SqlParameter("@Fiyat", SqlDbType.Decimal)
+            {
+                Precision = 12,
+                Scale = 2,
+                Value = (object?)istek.Fiyat ?? DBNull.Value
+            });
+            komut.Parameters.Add(new SqlParameter("@MaksimumButce", SqlDbType.Decimal)
+            {
+                Precision = 12,
+                Scale = 2,
+                Value = (object?)istek.MaksimumButce ?? DBNull.Value
+            });
             komut.Parameters.Add("@UrunDurumu", SqlDbType.NVarChar, 20).Value = (object?)istek.UrunDurumu ?? DBNull.Value;
             komut.Parameters.Add("@IlanDurumu", SqlDbType.NVarChar, 20).Value = istek.IlanDurumu;
             komut.Parameters.Add("@FotoYolu", SqlDbType.NVarChar, 500).Value = (object?)istek.FotoYolu ?? DBNull.Value;

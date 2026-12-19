@@ -152,4 +152,128 @@ public sealed class TemelTestleri
             }
         }
     }
+
+    /// <summary>
+    /// Satış ve ihtiyaç ilanlarının ondalıklı tutarlarla oluşturulup güncellenebildiğini ve
+    /// CK_Ilanlar_FiyatButceTutarliligi kısıtlamasına uyduğunu doğrular.
+    /// </summary>
+    [Fact]
+    public async Task IlanServisi_SatisVeIhtiyacIlaniGuncelleme_BasariliOlmali()
+    {
+        var db = BaglantiOlustur();
+        var kullaniciServisi = new KullaniciServisi(new KullaniciDeposu(db));
+        var kategoriServisi = new KategoriServisi(new KategoriDeposu(db));
+        var ilanServisi = new IlanServisi(new IlanDeposu(db));
+
+        string benzersiz = Guid.NewGuid().ToString("N")[..8];
+        string eposta = $"test.ilan.{benzersiz}@ogr.mehmetakif.edu.tr";
+        string ogrNo = $"2027{benzersiz[..4]}";
+
+        int? kullaniciId = null;
+        var olusanIlanIdler = new List<int>();
+        try
+        {
+            var kayit = await kullaniciServisi.KayitOlAsync(new KullaniciKayitIstegi
+            {
+                AdSoyad = "Test İlan Kullanıcı",
+                OgrenciNo = ogrNo,
+                Eposta = eposta,
+                Sifre = "Test1234!",
+                Universite = "Burdur Mehmet Akif Ersoy Üniversitesi (MAKÜ)",
+                Bolum = "Bilgisayar Mühendisliği"
+            });
+            Assert.True(kayit.Basarili, kayit.Mesaj);
+            kullaniciId = kayit.Veri!.KullaniciId;
+
+            var kategoriler = await kategoriServisi.AktifKategorileriGetirAsync();
+            Assert.NotEmpty(kategoriler);
+            int kategoriId = kategoriler[0].KategoriId;
+
+            // 1. SATIS ilanı oluştur ve ondalıklı fiyatla güncelle
+            var satisOlustur = await ilanServisi.IlanOlusturAsync(new IlanOlusturIstegi
+            {
+                KullaniciId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                IlanTuru = IlanTurleri.Satis,
+                Baslik = "Test Satış İlanı",
+                Aciklama = "Test satış açıklaması",
+                Fiyat = 1000.25m,
+                UrunDurumu = UrunDurumlari.YeniGibi
+            });
+            Assert.True(satisOlustur.Basarili, satisOlustur.Mesaj);
+            olusanIlanIdler.Add(satisOlustur.Veri);
+
+            var satisGuncelle = await ilanServisi.IlanGuncelleAsync(new IlanGuncelleIstegi
+            {
+                IlanId = satisOlustur.Veri,
+                IslemYapanId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                Baslik = "Test Satış İlanı Güncel",
+                Aciklama = "Test satış açıklaması güncel",
+                Fiyat = 1250.75m,
+                UrunDurumu = UrunDurumlari.Iyi,
+                IlanDurumu = IlanDurumlari.Pasif
+            });
+            Assert.True(satisGuncelle.Basarili, satisGuncelle.Mesaj);
+
+            var satisDetay = await ilanServisi.DetayGetirAsync(satisOlustur.Veri, goruntulenmeArtir: false);
+            Assert.NotNull(satisDetay);
+            Assert.Equal("Test Satış İlanı Güncel", satisDetay!.Baslik);
+            Assert.Equal(1250.75m, satisDetay.Fiyat);
+            Assert.Null(satisDetay.MaksimumButce);
+            Assert.Equal(IlanDurumlari.Pasif, satisDetay.IlanDurumu);
+
+            // 2. IHTIYAC ilanı oluştur ve ondalıklı bütçeyle güncelle
+            var ihtiyacOlustur = await ilanServisi.IlanOlusturAsync(new IlanOlusturIstegi
+            {
+                KullaniciId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                IlanTuru = IlanTurleri.Ihtiyac,
+                Baslik = "Test İhtiyaç İlanı",
+                Aciklama = "Test ihtiyaç açıklaması",
+                MaksimumButce = 500.10m
+            });
+            Assert.True(ihtiyacOlustur.Basarili, ihtiyacOlustur.Mesaj);
+            olusanIlanIdler.Add(ihtiyacOlustur.Veri);
+
+            var ihtiyacGuncelle = await ilanServisi.IlanGuncelleAsync(new IlanGuncelleIstegi
+            {
+                IlanId = ihtiyacOlustur.Veri,
+                IslemYapanId = kullaniciId.Value,
+                KategoriId = kategoriId,
+                Baslik = "Test İhtiyaç İlanı Güncel",
+                Aciklama = "Test ihtiyaç açıklaması güncel",
+                MaksimumButce = 650.50m,
+                IlanDurumu = IlanDurumlari.Aktif
+            });
+            Assert.True(ihtiyacGuncelle.Basarili, ihtiyacGuncelle.Mesaj);
+
+            var ihtiyacDetay = await ilanServisi.DetayGetirAsync(ihtiyacOlustur.Veri, goruntulenmeArtir: false);
+            Assert.NotNull(ihtiyacDetay);
+            Assert.Equal("Test İhtiyaç İlanı Güncel", ihtiyacDetay!.Baslik);
+            Assert.Null(ihtiyacDetay.Fiyat);
+            Assert.Equal(650.50m, ihtiyacDetay.MaksimumButce);
+            Assert.Equal(IlanDurumlari.Aktif, ihtiyacDetay.IlanDurumu);
+        }
+        finally
+        {
+            await using var conn = await db.AcikBaglantiAlAsync();
+            foreach (int ilanId in olusanIlanIdler)
+            {
+                await using var cmdIlan = new SqlCommand("DELETE FROM dbo.Ilanlar WHERE IlanId = @Id", conn);
+                cmdIlan.Parameters.AddWithValue("@Id", ilanId);
+                await cmdIlan.ExecuteNonQueryAsync();
+            }
+            if (kullaniciId.HasValue)
+            {
+                await using var cmdBildirim = new SqlCommand("DELETE FROM dbo.Bildirimler WHERE KullaniciId = @Id", conn);
+                cmdBildirim.Parameters.AddWithValue("@Id", kullaniciId.Value);
+                await cmdBildirim.ExecuteNonQueryAsync();
+
+                await using var cmdKullanici = new SqlCommand("DELETE FROM dbo.Kullanicilar WHERE KullaniciId = @Id", conn);
+                cmdKullanici.Parameters.AddWithValue("@Id", kullaniciId.Value);
+                await cmdKullanici.ExecuteNonQueryAsync();
+            }
+        }
+    }
 }

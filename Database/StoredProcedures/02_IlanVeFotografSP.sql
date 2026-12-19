@@ -108,6 +108,23 @@ BEGIN
         RETURN;
     END
 
+    IF @IlanTuru = N'SATIS'
+    BEGIN
+        IF @Fiyat IS NULL OR @Fiyat <= 0
+        BEGIN
+            RAISERROR(N'Satış ilanlarında geçerli bir fiyat girilmelidir.', 16, 1);
+            RETURN;
+        END
+    END
+    ELSE IF @IlanTuru = N'IHTIYAC'
+    BEGIN
+        IF @MaksimumButce IS NULL OR @MaksimumButce <= 0
+        BEGIN
+            RAISERROR(N'İhtiyaç ilanlarında geçerli bir maksimum bütçe girilmelidir.', 16, 1);
+            RETURN;
+        END
+    END
+
     UPDATE dbo.Ilanlar
     SET
         KategoriId       = @KategoriId,

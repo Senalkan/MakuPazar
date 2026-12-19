@@ -108,10 +108,11 @@ public sealed class IlanDuzenleForm : Form
 
         if (_duzenlenecekIlan is not null)
         {
+            bool ihtiyacMi = string.Equals(_duzenlenecekIlan.IlanTuru, IlanTurleri.Ihtiyac, StringComparison.OrdinalIgnoreCase);
+            _rbSatis.Checked = !ihtiyacMi;
+            _rbIhtiyac.Checked = ihtiyacMi;
             _rbSatis.Enabled = false;
             _rbIhtiyac.Enabled = false;
-            if (_duzenlenecekIlan.IlanTuru == IlanTurleri.Ihtiyac)
-                _rbIhtiyac.Checked = true;
         }
 
         // Kategori & Urun Durumu
@@ -259,7 +260,9 @@ public sealed class IlanDuzenleForm : Form
 
     private void IlanTuruDegisti()
     {
-        bool satis = _rbSatis.Checked;
+        bool satis = _duzenlenecekIlan is null
+            ? _rbSatis.Checked
+            : string.Equals(_duzenlenecekIlan.IlanTuru, IlanTurleri.Satis, StringComparison.OrdinalIgnoreCase);
         _lblTutarBaslik.Text = satis ? "Satış Fiyatı (₺) *" : "Maksimum Bütçe (₺) *";
         _lblTutarBaslik.Visible = true;
         _txtTutar.Visible = true;
@@ -352,7 +355,9 @@ public sealed class IlanDuzenleForm : Form
             return;
         }
 
-        bool satis = _rbSatis.Checked;
+        bool satis = _duzenlenecekIlan is null
+            ? _rbSatis.Checked
+            : string.Equals(_duzenlenecekIlan.IlanTuru, IlanTurleri.Satis, StringComparison.OrdinalIgnoreCase);
 
         if (!decimal.TryParse(_txtTutar.Text.Replace(',', '.'),
                 System.Globalization.NumberStyles.Any,
@@ -392,6 +397,13 @@ public sealed class IlanDuzenleForm : Form
             }
             else
             {
+                string? yeniFotoYolu = string.Equals(
+                    _secilenFotoYolu,
+                    _duzenlenecekIlan.KapakFotoYolu,
+                    StringComparison.OrdinalIgnoreCase)
+                    ? null
+                    : _secilenFotoYolu;
+
                 var sonuc = await _ilanServisi.IlanGuncelleAsync(new IlanGuncelleIstegi
                 {
                     IlanId = _duzenlenecekIlan.IlanId,
@@ -403,7 +415,7 @@ public sealed class IlanDuzenleForm : Form
                     MaksimumButce = satis ? null : tutar,
                     UrunDurumu = satis ? urunDurumu : null,
                     IlanDurumu = _cmbIlanDurumu.SelectedItem?.ToString() ?? IlanDurumlari.Aktif,
-                    FotoYolu = _secilenFotoYolu
+                    FotoYolu = yeniFotoYolu
                 });
 
                 if (!sonuc.Basarili)

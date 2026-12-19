@@ -30,7 +30,11 @@ INSERT INTO @Eslemeler (Baslik, Dosya) VALUES
 (N'kettle ihtiyacım var',                                             N'kettle.jpg'),
 (N'laptop ihtiyacım var',                                             N'laptop.jpg'),
 (N'Mac ruj',                                                          N'ruj.jpg'),
-(N'dsgrergt',                                                         N'laptop.jpg');
+(N'dsgrergt',                                                         N'laptop.jpg'),
+(N'The North Face Siyah Kapüşonlu Sweatshirt (M Beden)',              N'sweatshirt.png'),
+(N'Herschel Su Geçirmez Laptop Bölmeli Kampüs Sırt Çantası',          N'sirt_cantasi.png'),
+(N'Stanley 470 ml Paslanmaz Çelik Kahve Termosu (Siyah)',             N'termos.png'),
+(N'Orta Boy Tekerlekli Sert Kabuk Seyahat Valizi',                    N'valiz.png');
 
 INSERT INTO dbo.IlanFotograflari (IlanId, DosyaYolu, KapakMi)
 SELECT
